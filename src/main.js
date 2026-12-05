@@ -32,7 +32,7 @@ const FACES = [
   { id: 'contact', rx: 90,  ry: 0 },
 ].map((f) => ({ ...f, label: sections[f.id]?.nav || f.id }));
 const narrow = () => innerWidth < 900;
-const baseTilt = () => (narrow() ? { x: -4, y: 5 } : { x: -8, y: 11 }); // resting tilt so you can see it's a cube
+const baseTilt = () => (narrow() ? { x: -9, y: 14 } : { x: -8, y: 11 }); // resting tilt so you can see it's a cube
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s, el = document) => el.querySelector(s);
@@ -58,7 +58,7 @@ const CUBE = (() => {
   const cube = $('#cube');
   const panels = [...cube.querySelectorAll('.panel')];
   const nav = $('#facenav');
-  let cur = 0;
+  let cur = 0, hint = null;
   let ry = 0, rx = 0;            // accumulated rotation (so spins take the short way round)
 
   nav.innerHTML = FACES.map((f, i) => `<button data-face="${f.id}"><i>${String(i + 1).padStart(2, '0')}</i>${f.label}</button>`).join('');
@@ -66,7 +66,7 @@ const CUBE = (() => {
   function size() {
     const r = stage.getBoundingClientRect();
     const s = Math.floor(Math.max(240, narrow()
-      ? Math.min(r.width * 0.9, r.height * 0.84)
+      ? Math.min(r.width * 0.78, r.height * 0.76)
       : Math.min(r.width * 0.86, r.height * 0.84, 900) * 0.92));
     setTilt();
     document.documentElement.style.setProperty('--s', s + 'px');
@@ -76,8 +76,15 @@ const CUBE = (() => {
   // .cube rotated a quarter turn is edge-on to the viewer, and Chrome then
   // can't hit-test anything inside it (top/bottom faces became unclickable
   // whenever the mouse parallax tilted the view past that edge).
+  // The transform is written straight onto each panel (not through an inherited
+  // custom property): iOS Safari doesn't reliably start a transition when only an
+  // ancestor's variable changes, so the cube would just snap on phones.
+  // `drag` is the live finger rotation, prepended so it always turns about the screen's Y axis.
+  const BASE = { home: 'rotateY(0deg)', work: 'rotateY(90deg)', builds: 'rotateY(180deg)', honors: 'rotateY(-90deg)', stack: 'rotateX(90deg)', contact: 'rotateX(-90deg)' };
+  let drag = 0;
   function apply() {
-    cube.style.setProperty('--rot', `rotateX(${rx}deg) rotateY(${ry}deg)`);
+    const rot = `rotateY(${drag}deg) rotateX(${rx}deg) rotateY(${ry}deg)`;
+    panels.forEach((p) => { p.style.transform = `${rot} ${BASE[p.dataset.face]} translateZ(calc(var(--s) / 2))`; });
   }
 
   function to(id, { instant = false } = {}) {
@@ -90,6 +97,8 @@ const CUBE = (() => {
     if (f.rx === 0) { rx = near(0, rx, 360); ry = near(f.ry, ry, 360); }
     else { rx = near(f.rx, rx, 360); ry = near(0, ry, 360); }
     cur = i;
+    drag = 0;
+    if (!instant && hint) { hint.classList.add('gone'); hint = null; }
     if (instant || reduceMotion) {
       cube.classList.add('no-anim'); apply(); void cube.offsetWidth; cube.classList.remove('no-anim');
     } else {
@@ -128,12 +137,51 @@ const CUBE = (() => {
     else if (/^[1-6]$/.test(e.key)) to(FACES[+e.key - 1].id);
   });
   addEventListener('hashchange', () => to(location.hash.slice(1)));
-  let tx = 0, ty = 0;
-  stage.addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
-  stage.addEventListener('touchend', (e) => {
-    const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
-    if (Math.abs(dx) > 70 && Math.abs(dy) < 50) step(dx < 0 ? 1 : -1);
+  // touch: the cube follows your finger sideways, then snaps to the next face.
+  // Faces on the horizontal ring swipe around the ring; top/bottom step through the list.
+  const RING = ['home', 'work', 'builds', 'honors'];
+  const swipe = (dir) => {
+    const r = RING.indexOf(FACES[cur].id);
+    if (r < 0) step(dir); else to(RING[(r + dir + RING.length) % RING.length]);
+  };
+  let tx = 0, ty = 0, tt = 0, axis = null;
+  stage.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) { axis = 'none'; return; }
+    tx = e.touches[0].clientX; ty = e.touches[0].clientY; tt = performance.now(); axis = null;
   }, { passive: true });
+  stage.addEventListener('touchmove', (e) => {
+    const dx = e.touches[0].clientX - tx, dy = e.touches[0].clientY - ty;
+    if (!axis) {
+      if (Math.hypot(dx, dy) < 10) return;
+      // ignore sideways drags that start inside something that scrolls sideways (command chips)
+      axis = Math.abs(dx) > Math.abs(dy) * 1.2 && !e.target.closest('.chips') ? 'x' : 'none';
+      if (axis === 'x') cube.classList.add('no-anim', 'dragging');
+    }
+    if (axis !== 'x') return;
+    const s = cube.offsetWidth || 300;
+    drag = Math.max(-75, Math.min(75, (dx / s) * 90));
+    apply();
+  }, { passive: true });
+  const endDrag = (e) => {
+    if (axis !== 'x') { axis = null; return; }
+    axis = null;
+    const dx = (e.changedTouches[0]?.clientX ?? tx) - tx;
+    const fast = Math.abs(dx) / (performance.now() - tt) > 0.45; // px per ms: a flick
+    void cube.offsetWidth; cube.classList.remove('no-anim', 'dragging');
+    if (Math.abs(drag) > 22 || (fast && Math.abs(dx) > 30)) swipe(dx < 0 ? 1 : -1);
+    else { drag = 0; apply(); }
+  };
+  stage.addEventListener('touchend', endDrag, { passive: true });
+  stage.addEventListener('touchcancel', endDrag, { passive: true });
+
+  // one-time hint on touch screens
+  if (matchMedia('(hover: none) and (pointer: coarse)').matches) {
+    hint = document.createElement('p');
+    hint.className = 'swipe-hint'; hint.setAttribute('aria-hidden', 'true');
+    hint.innerHTML = '<span>←</span> swipe to rotate <span>→</span>';
+    stage.append(hint);
+  }
+  spin.addEventListener('animationend', () => spin.classList.remove('go'));
 
   size();
   new ResizeObserver(size).observe(stage);

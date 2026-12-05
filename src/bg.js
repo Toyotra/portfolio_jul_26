@@ -16,6 +16,7 @@
 const canvas = document.getElementById('bg');
 const ctx = canvas.getContext('2d');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const coarse = matchMedia('(pointer: coarse)').matches;
 const root = document.documentElement;
 
 const COL = {
@@ -85,7 +86,8 @@ function mkLayer() {
 function setup() {
   VW = innerWidth; VH = innerHeight;
   // render at the screen's real resolution (cap only truly huge screens)
-  dpr = Math.min(devicePixelRatio || 1, 3);
+  // phones: 2x is plenty for a 30%-opacity backdrop and leaves the GPU for the cube
+  dpr = Math.min(devicePixelRatio || 1, coarse ? 2 : 3);
   if (VW * VH * dpr * dpr > 16e6) dpr = Math.max(1, Math.sqrt(16e6 / (VW * VH)));
   canvas.width = Math.round(VW * dpr); canvas.height = Math.round(VH * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1004,6 +1006,8 @@ function bake() {
 /* ------------------------------------------------------------------ frame */
 let last = performance.now(), ambientT = 1;
 function frame(now) {
+  // phones: draw at ~30fps so the cube's animations get the frame budget
+  if (coarse && now - last < 30) { requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
 

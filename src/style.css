@@ -163,6 +163,8 @@ button { font: inherit; }
 .tilt, .spin, .cube { transform-style: preserve-3d; width: var(--s); height: var(--s); }
 .tilt { transition: transform .5s cubic-bezier(.2,.7,.2,1); }
 .spin.go { animation: spinz .95s cubic-bezier(.7,0,.2,1); }
+/* pivot the spin/sway around the cube's centre, not its front face */
+.spin { transform-origin: 50% 50% calc(var(--s) / -2); }
 @keyframes spinz { 45% { transform: scale(.74); } }
 /* .cube only pushes back; the rotation (--rot, set by main.js) is prepended to
    each panel's own transform so .cube never sits edge-on (see apply()). */
@@ -526,13 +528,39 @@ button { font: inherit; }
   .vault-side { border-left: 0; border-top: 1px solid var(--line); padding: 22px; }
   .vault-main { padding: 28px 20px 20px; }
   .vault-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
-  .stage { align-items: flex-start; padding-top: clamp(20px, 7vh, 64px); }
+  .stage { padding-bottom: 9vh; perspective: calc(var(--s) * 2.3); perspective-origin: 50% 40%; } /* centred, room for the swipe hint */
+  .stage::after { top: calc(50% - 4.5vh); }
   /* console face: one swipeable row of command chips so the terminal keeps its room */
   .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 7px 10px 8px; }
   .chips::-webkit-scrollbar { display: none; }
   .chips button { flex: none; padding: 3px 8px; }
   .links a { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 }
+
+/* ------------------------------------------------------- touch screens */
+@media (hover: none) and (pointer: coarse) {
+  /* the cube can't follow a mouse here, so it drifts on its own */
+  .spin { animation: sway 11s ease-in-out infinite; }
+  .stage { touch-action: pan-y; } /* sideways drags rotate the cube, vertical ones scroll */
+  /* an infinitely animated box-shadow repaints a 3D layer every frame: static glow on phones */
+  .panel.active { animation: none; }
+}
+@keyframes sway {
+  0%, 100% { transform: none; }
+  25% { transform: rotateY(4deg) rotateX(-1.5deg); }
+  75% { transform: rotateY(-4deg) rotateX(1.5deg); }
+}
+.swipe-hint {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0;
+  font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--desk-dim);
+  white-space: nowrap; pointer-events: none; transition: opacity .4s;
+  animation: fade .6s 1.2s both;
+}
+.swipe-hint span { display: inline-block; color: var(--desk-red); animation: nudge-l 1.6s ease-in-out infinite; }
+.swipe-hint span:last-child { animation-name: nudge-r; }
+.swipe-hint.gone { opacity: 0; }
+@keyframes nudge-l { 50% { transform: translateX(-5px); } }
+@keyframes nudge-r { 50% { transform: translateX(5px); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; }

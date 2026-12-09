@@ -46,7 +46,7 @@ if (fine) {
     target.x = e.clientX; target.y = e.clientY;
     dot.style.transform = `translate3d(${target.x}px, ${target.y}px, 0)`;
     if (!visible) { visible = true; document.documentElement.classList.add('cur-on'); Object.assign(pos, target); }
-    hoverTarget = e.target.closest?.(CLICKABLE) || document.documentElement.classList.contains('pcb-hot') ? 1.2 : 1;
+    hoverTarget = e.target.closest?.(CLICKABLE) || document.documentElement.classList.contains('bg-hot') ? 1.2 : 1;
   }, { passive: true });
   document.addEventListener('pointerleave', () => { visible = false; document.documentElement.classList.remove('cur-on'); });
   addEventListener('blur', () => { visible = false; document.documentElement.classList.remove('cur-on'); });

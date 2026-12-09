@@ -1,7 +1,12 @@
-# Jad Menkara — portfolio v2 (nov 2026)
+# Jad Menkara — portfolio v3 (dec 2026)
 
-The whole site lives on a 3D cube (pure CSS transforms, no WebGL). The front face is a working console with an ASCII portrait.
-Rotate with the side nav, ← →, keys 1–6, swipes on mobile, `cd <face>` in the console, or links like `/#builds`.
+The site is one machine: **CDPR-01**, an 8-cable parallel robot standing in a huge dark hall. The end effector is a cube whose six faces are the site's sections.
+
+- `src/scene.js`: three.js. The hall, four lattice towers, eight winches, the cables and the camera. Each face is real HTML mounted with `CSS3DRenderer`, so it stays crisp, scrollable and clickable. Every section has a pose for the cube. The pose is turned into cable lengths with the robot's inverse kinematics (`L_i = |A_i − (p + R·b_i)|`), and the winch drums turn by however much cable they pay out. The camera frames the live face, swoops wide between faces, drifts while idle, follows the mouse and can be dragged to orbit (let go facing another face and the robot goes there).
+- Three layers: WebGL behind (hall, towers, rear cables) → CSS3D faces → WebGL in front (cables + cube frame that pass in front of a face).
+- `src/main.js`: face content, the console, the HUD (live cable lengths / pose / camera), navigation, modals.
+
+Navigate by scrolling (read a face to its end, keep scrolling and the robot moves to the next one), the side list, ← → / ↑ ↓ / PgUp PgDn, keys 1–6, dragging the scene, swipes on mobile, `cd <face>` in the console, or links like `/#builds`.
 
 ```
 npm install

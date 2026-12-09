@@ -1,7 +1,10 @@
 {
   "_help": "Text formatting: *word* = red highlight, _word_ = grey. Everything else is plain text.",
   "eyebrow": "// robotics · mechatronics · hardware",
-  "name": ["JAD", "MENKARA"],
+  "name": [
+    "JAD",
+    "MENKARA"
+  ],
   "tagline": "I build machines that operate on *brains*, fly on *rockets*, and pick *fruit* by themselves.",
   "bio": {
     "title": "jad menkara",
@@ -18,7 +21,17 @@
   "consoleGreeting": [
     "type *help* to look around, or *builds* to see the good stuff."
   ],
-  "quickCommands": ["help", "whoami", "builds", "work", "music", "honors", "spin", "cat", "hire"],
+  "quickCommands": [
+    "help",
+    "whoami",
+    "builds",
+    "work",
+    "music",
+    "honors",
+    "spin",
+    "cat",
+    "hire"
+  ],
   "bootLines": [
     "JadOS bootloader v2.0 — nov 2026",
     "[*ok*] mounting /dev/brain",
@@ -26,6 +39,7 @@
     "[*ok*] spi0: 2× teensy 4.1 handshake",
     "[*ok*] ros2 daemon started",
     "[*ok*] assembling cube: 6/6 faces",
+    "[*ok*] cable robot: 8/8 winches homed, tension nominal",
     "[*ok*] safety limits: disabled",
     "",
     "welcome back."

@@ -11,125 +11,111 @@
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="Jad Menkara" />
     <meta name="twitter:description" content="jad builds robots" />
-    <meta name="theme-color" content="#f1f2ef" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%230d111c'/><path d='M6 6h20v20H6z' fill='none' stroke='%23e8ebf1' stroke-width='3'/><path d='M11 11h10v10H11z' fill='%23ff7d6b'/></svg>" />
+    <meta name="theme-color" content="#0a0a0b" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%230a0a0b'/><path d='M2 2L11 11M30 2L21 11M2 30L11 21M30 30L21 21' stroke='%23e9e7e1' stroke-width='1.5'/><rect x='10' y='10' width='12' height='12' fill='%23e9e7e1'/><rect x='9' y='9' width='4' height='4' fill='%23c8201a'/></svg>" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <canvas id="bg" aria-hidden="true"></canvas>
+    <!-- three.js renders the hall, the robot and the faces in here (src/scene.js) -->
+    <div id="world" aria-hidden="false"></div>
+
     <div id="boot" aria-hidden="true"><pre id="boot-log"></pre></div>
 
-    <!-- top-right quick links (filled from src/data/contact.json) -->
-    <nav class="corner" id="corner" aria-label="Quick links"></nav>
+    <!-- machine HUD over the scene -->
+    <div class="hud">
+      <header class="hud-top">
+        <a class="mark" href="#home" data-go="home"><b id="mark-name"></b><span id="mark-sub"></span></a>
+        <nav class="links" id="links" aria-label="Links"></nav>
+      </header>
+      <nav class="sections" id="sections" aria-label="Sections"></nav>
+      <aside class="telemetry" id="telemetry" aria-hidden="true"></aside>
+      <footer class="hud-bot">
+        <div class="status" id="status" aria-hidden="true"></div>
+        <div class="cue" id="cue" aria-hidden="true"><span class="cue-k"></span><span class="cue-bar"><i></i></span><span class="cue-next"></span></div>
+        <div class="clock" id="clock" aria-hidden="true"></div>
+      </footer>
+      <i class="crop tl"></i><i class="crop tr"></i><i class="crop bl"></i><i class="crop br"></i>
+    </div>
 
-    <div class="layout">
-      <!-- left rail: identity + face navigation -->
-      <aside class="side">
-        <!-- text filled from src/data/home.json -->
-        <h1 class="name"></h1>
-        <p class="lede"></p>
-        <nav class="facenav" id="facenav" aria-label="Cube faces"></nav>
-      </aside>
-
-      <!-- the cube -->
-      <div class="stage" id="stage">
-        <div class="tilt" id="tilt">
-          <div class="spin" id="spin">
-            <div class="cube" id="cube">
-
-              <!-- FRONT: console -->
-              <section class="panel console" data-face="home" aria-label="Console">
-                <div class="console-bar">
-                  <span class="lights"><i></i><i></i><i></i></span>
-                  <span class="console-title">jad@menkara: ~ — zsh</span>
-                  <span class="console-flag">LIVE</span>
-                </div>
-                <div class="console-body" id="console-body">
-                  <div class="fetch">
-                    <pre class="face" id="face" aria-label="ASCII portrait of Jad"></pre>
-                    <div class="sysinfo" id="sysinfo"></div>
-                  </div>
-                  <!-- favorite albums (src/data/music.json) -->
-                  <section class="albums" aria-label="Favorite albums">
-                    <div class="albums-head">
-                      <h3>Favorite albums</h3>
-                      <button class="vault-btn" data-vault>open music vault →</button>
-                    </div>
-                    <ul class="albums-list" id="albums"></ul>
-                  </section>
-                  <div class="out" id="out" aria-live="polite"></div>
-                  <label class="prompt-line" for="cmd">
-                    <span class="ps1"><b>jad</b>@menkara<span class="muted">:</span><span class="path">~</span><span class="muted">$</span></span>
-                    <span class="input-wrap">
-                      <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Console command" />
-                      <span class="ghost" id="ghost"></span>
-                    </span>
-                  </label>
-                </div>
-                <div class="chips" id="chips"></div>
-              </section>
-
-              <!-- RIGHT: work -->
-              <section class="panel" data-face="work" aria-label="Field log">
-                <div class="scroll">
-                  <div class="section-head"><span class="idx">02</span><h2>Field log</h2></div>
-                  <div class="tabs" role="tablist">
-                    <button role="tab" class="tab active" data-tab="work">industry + research</button>
-                    <button role="tab" class="tab" data-tab="volunteer">community</button>
-                    <button role="tab" class="tab" data-tab="fellowships">fellowships</button>
-                  </div>
-                  <ol class="log" id="log"></ol>
-                </div>
-              </section>
-
-              <!-- BACK: builds -->
-              <section class="panel" data-face="builds" aria-label="Builds">
-                <div class="scroll">
-                  <div class="section-head"><span class="idx">03</span><h2>Builds</h2></div>
-                  <p class="kicker">Hardware that left the CAD file. Hit any build for the dossier.</p>
-                  <div class="grid" id="grid"></div>
-                </div>
-              </section>
-
-              <!-- LEFT: honors -->
-              <section class="panel" data-face="honors" aria-label="Honors">
-                <div class="scroll">
-                  <div class="section-head"><span class="idx">04</span><h2>Honors</h2></div>
-                  <p class="kicker">Receipts.</p>
-                  <div class="stats" id="stats"></div>
-                  <ul class="honors" id="honor-list"></ul>
-                </div>
-              </section>
-
-              <!-- TOP: toolchain -->
-              <section class="panel" data-face="stack" aria-label="Toolchain">
-                <div class="scroll">
-                  <div class="section-head"><span class="idx">05</span><h2>Toolchain</h2></div>
-                  <p class="kicker">What's loaded in the environment.</p>
-                  <div class="stack" id="stack-list"></div>
-                </div>
-              </section>
-
-              <!-- BOTTOM: contact -->
-              <section class="panel" data-face="contact" aria-label="Contact">
-                <div class="scroll contact">
-                  <div class="section-head"><span class="idx">06</span><h2>Contact</h2></div>
-                  <p class="big-line">Let's build something <em>unreasonable.</em></p>
-                  <div class="links" id="links"></div>
-                  <p class="foot">© 2026 Jad Menkara · built in a terminal · rendered on a cube</p>
-                </div>
-              </section>
-
-            </div>
+    <!-- the six faces of the cube. main.js fills them, scene.js mounts them on the cube -->
+    <div id="faces">
+      <section class="face" data-face="home" aria-label="Home">
+        <header class="fh"><span class="fh-n">01</span><span class="fh-t"></span><span class="fh-s">FACE +Z</span></header>
+        <div class="fb" id="home-body">
+          <div class="hero">
+            <h1 class="hero-name" id="hero-name"></h1>
+            <p class="hero-tag" id="hero-tag"></p>
+          </div>
+          <div class="who">
+            <pre class="ascii" id="ascii" aria-label="ASCII portrait of Jad"></pre>
+            <div class="bio" id="bio"></div>
+          </div>
+          <div class="term">
+            <div class="term-bar"><span>jad@cdpr-01: ~</span><span class="term-live">● live</span></div>
+            <div class="out" id="out" aria-live="polite"></div>
+            <label class="prompt" for="cmd">
+              <span class="ps1">jad@cdpr-01:~$</span>
+              <span class="input-wrap">
+                <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Console command" />
+                <span class="ghost" id="ghost"></span>
+              </span>
+            </label>
+            <div class="chips" id="chips"></div>
           </div>
         </div>
-      </div>
+      </section>
+
+      <section class="face" data-face="work" aria-label="Field log">
+        <header class="fh"><span class="fh-n">02</span><span class="fh-t"></span><span class="fh-s">FACE +X</span></header>
+        <div class="fb">
+          <div class="tabs" role="tablist">
+            <button role="tab" class="tab on" data-tab="work">industry + research</button>
+            <button role="tab" class="tab" data-tab="volunteer">community</button>
+            <button role="tab" class="tab" data-tab="fellowships">fellowships</button>
+          </div>
+          <ol class="log" id="log"></ol>
+        </div>
+      </section>
+
+      <section class="face" data-face="builds" aria-label="Builds">
+        <header class="fh"><span class="fh-n">03</span><span class="fh-t"></span><span class="fh-s">FACE −Z</span></header>
+        <div class="fb">
+          <p class="kicker"></p>
+          <div class="grid" id="grid"></div>
+        </div>
+      </section>
+
+      <section class="face" data-face="honors" aria-label="Honors">
+        <header class="fh"><span class="fh-n">04</span><span class="fh-t"></span><span class="fh-s">FACE −X</span></header>
+        <div class="fb">
+          <p class="kicker"></p>
+          <div class="stats" id="stats"></div>
+          <ul class="honors" id="honor-list"></ul>
+        </div>
+      </section>
+
+      <section class="face" data-face="stack" aria-label="Toolchain">
+        <header class="fh"><span class="fh-n">05</span><span class="fh-t"></span><span class="fh-s">FACE +Y</span></header>
+        <div class="fb">
+          <p class="kicker"></p>
+          <div class="stack" id="stack-list"></div>
+        </div>
+      </section>
+
+      <section class="face" data-face="contact" aria-label="Contact">
+        <header class="fh"><span class="fh-n">06</span><span class="fh-t"></span><span class="fh-s">FACE −Y</span></header>
+        <div class="fb contact">
+          <p class="big-line"></p>
+          <div class="contact-links" id="contact-links"></div>
+          <p class="foot"></p>
+        </div>
+      </section>
     </div>
 
     <!-- project dossier -->
-    <div class="dossier" id="dossier" hidden>
+    <div class="modal" id="dossier" hidden>
       <div class="dossier-inner" role="dialog" aria-modal="true" aria-labelledby="d-title">
         <button class="close" id="d-close" aria-label="Close">esc ✕</button>
         <div class="d-media">
@@ -148,7 +134,7 @@
     </div>
 
     <!-- resume popup -->
-    <div class="dossier" id="resume-modal" hidden>
+    <div class="modal" id="resume-modal" hidden>
       <div class="resume-inner" role="dialog" aria-modal="true" aria-labelledby="r-title">
         <button class="close" id="r-close" aria-label="Close">esc ✕</button>
         <p class="d-tag">resume.pdf</p>
@@ -158,7 +144,7 @@
     </div>
 
     <!-- music vault -->
-    <div class="dossier" id="vault" hidden>
+    <div class="modal" id="vault" hidden>
       <div class="vault-inner" role="dialog" aria-modal="true" aria-labelledby="v-title">
         <button class="close" id="v-close" aria-label="Close">esc ✕</button>
         <div class="vault-main">

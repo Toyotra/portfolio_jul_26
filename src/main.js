@@ -14,6 +14,7 @@ import SKILLS from './data/skills.json';
 import STATS from './data/stats.json';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -53,6 +54,15 @@ $('#bio').innerHTML = `
   <div class="bio-head"><b>${esc(home.bio?.title || '')}</b><span>${esc(home.bio?.subtitle || '')}</span></div>
   ${BIO.map((p) => `<p>${p}</p>`).join('')}`;
 $('.big-line').innerHTML = fmt(sections.contact?.bigLine, 'em');
+// every face ends with an explicit "next" button (scrolling past the end does the same)
+ORDER.forEach((id, i) => {
+  const last = i === ORDER.length - 1;
+  const b = document.createElement('button');
+  b.className = 'fnext';
+  b.innerHTML = last ? '<span>back to the top</span><b>↑ 01</b>' : `<span>next · ${esc(LABEL[ORDER[i + 1]])}</span><b>${pad2(i + 2)} →</b>`;
+  b.addEventListener('click', () => (last ? go('home') : flow(1)));
+  $('.fb', FACE_EL[id]).append(b);
+});
 $('.foot').textContent = sections.contact?.footer || '';
 
 /* field log */

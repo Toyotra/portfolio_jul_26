@@ -1,6 +1,6 @@
 // The world: a cable-driven parallel robot (CDPR-01) standing in a huge, dark hall.
 //
-//  - The end effector is the cube. Its six faces are real HTML (CSS3DRenderer),
+//  - The end effector is the cube. Its six faces are real HTML (see renderFaces),
 //    so they stay crisp, scrollable and clickable.
 //  - Four lattice towers carry eight winches. Each winch reels a cable to one
 //    corner of the cube. Every frame the cube's pose is turned into cable
@@ -14,7 +14,6 @@
 // CSS3D (the faces) → WebGL (cables + cube frame that pass in front of a face).
 
 import * as THREE from 'three';
-import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const D2R = Math.PI / 180;
@@ -49,14 +48,22 @@ export function createScene({ faces, order, reduceMotion, onTelemetry, onPick })
   /* ------------------------------------------------------------ renderers */
   const back = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   back.domElement.className = 'gl gl-back';
-  const css = new CSS3DRenderer();
+  back.toneMapping = THREE.ACESFilmicToneMapping;
+  back.outputColorSpace = THREE.SRGBColorSpace;
+  // The faces are positioned by hand instead of with three's CSS3DRenderer. That one
+  // nests every face inside a single camera <div> with preserve-3d; when the camera
+  // looks at a side face that div is edge-on and browsers stop hit-testing anything
+  // inside it (dead buttons). Here each face is one flat child of the layer with its
+  // full camera × object transform, which hit-tests reliably everywhere.
+  const css = { domElement: document.createElement('div') };
   css.domElement.className = 'css3d';
   const front = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   front.domElement.className = 'gl gl-front';
   front.setClearColor(0x000000, 0);
+  front.outputColorSpace = THREE.SRGBColorSpace;
   root.append(back.domElement, css.domElement, front.domElement);
-  back.toneMapping = THREE.ACESFilmicToneMapping;
-  back.outputColorSpace = front.outputColorSpace = THREE.SRGBColorSpace;
+  const phone = () => innerWidth < 760;
+  const lowPower = matchMedia('(pointer: coarse)').matches;
 
   const BG = new THREE.Color(0x161618);
   const scene = new THREE.Scene();
@@ -146,7 +153,7 @@ export function createScene({ faces, order, reduceMotion, onTelemetry, onPick })
 
   // drifting dust
   const dust = (() => {
-    const n = 700, pos = new Float32Array(n * 3);
+    const n = lowPower ? 260 : 700, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 9000; pos[i * 3 + 1] = FLOOR + Math.random() * 6000; pos[i * 3 + 2] = (Math.random() - 0.5) * 9000; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 7, transparent: true, opacity: 0.35, depthWrite: false }));
@@ -185,7 +192,8 @@ export function createScene({ faces, order, reduceMotion, onTelemetry, onPick })
     const bea = new THREE.Mesh(new THREE.SphereGeometry(46, 16, 12), new THREE.MeshBasicMaterial({ color: 0x5a0d0a }));
     bea.position.set(sx * T, TOWER_TOP + 70, sz * T); scene.add(bea);
     const light = new THREE.PointLight(0xff2a1a, 0, 4200, 0);
-    light.position.copy(bea.position); scene.add(light);
+    light.position.copy(bea.position);
+    if (!lowPower) scene.add(light); // touch devices: beacons glow, but don't light the scene
     beacons.push({ bea, light, ph: (sx + 2) * (sz + 3) });
   }
 
@@ -240,7 +248,10 @@ export function createScene({ faces, order, reduceMotion, onTelemetry, onPick })
   for (const id of order) {
     const el = faces[id], F = FACES[id];
     el.style.backfaceVisibility = 'hidden';
-    const o = new CSS3DObject(el);
+    el.style.position = 'absolute'; el.style.left = el.style.top = '0'; el.style.transformOrigin = '0 0';
+    css.domElement.append(el);
+    const o = new THREE.Object3D(); // stands in for the face so it inherits the cube's pose
+    o.userData.el = el;
     o.position.set(F.n[0] * H, F.n[1] * H, F.n[2] * H);
     o.rotation.set(F.rot[0] * D2R, F.rot[1] * D2R, F.rot[2] * D2R, 'YXZ');
     cube.add(o);
@@ -292,11 +303,12 @@ export function createScene({ faces, order, reduceMotion, onTelemetry, onPick })
   const shotOf = (id) => [AZ0[id] + wrap180(FACES[id].shot[0] - AZ0[id]) * squeeze, FACES[id].shot[1]];
   function targets() {
     const A = FACES[order[cur]];
-    let pose = A.pose, tilt = A.tilt, shot = shotOf(order[cur]);
+    const tk = squeeze < 1 ? 0.2 : 1; // phones: keep the live face square to the screen
+    let pose = A.pose, tilt = A.tilt.map((v) => v * tk), shot = shotOf(order[cur]);
     if (leanTo >= 0 && leanAmt > 0) {
       const B = { ...FACES[order[leanTo]], shot: shotOf(order[leanTo]) }, k = leanAmt * 0.22;
       const mixA = (a, b) => a.map((v, i) => lerp(v, b[i], k));
-      pose = mixA(pose, B.pose); tilt = mixA(tilt, B.tilt);
+      pose = mixA(pose, B.pose); tilt = mixA(tilt, B.tilt.map((v) => v * tk));
       shot = [shot[0] + wrap180(B.shot[0] - shot[0]) * k, lerp(shot[1], B.shot[1], k)];
     }
     return { pose, tilt, shot };
@@ -304,16 +316,22 @@ export function createScene({ faces, order, reduceMotion, onTelemetry, onPick })
 
   function resize() {
     const w = innerWidth, h = innerHeight;
-    const pr = Math.min(devicePixelRatio || 1, 2);
+    const pr = Math.min(devicePixelRatio || 1, lowPower ? 1.75 : 2);
     back.setPixelRatio(pr); front.setPixelRatio(pr);
-    back.setSize(w, h); front.setSize(w, h); css.setSize(w, h);
-    camera.aspect = w / h; camera.updateProjectionMatrix();
+    back.setSize(w, h); front.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
     // faces are laid out at FACE px and scaled into the 800-unit cube; the reading
     // distance is the one where a face lands at ~1:1 on screen, so text stays crisp
-    squeeze = w / h < 0.85 ? 0.3 : 1;
-    const facePx = Math.round(Math.min(h * 0.6, w * (w / h < 0.85 ? 0.8 : 0.86), 760));
+    // phones: shoot faces almost head-on and let the live face fill the width
+    // (between the top bar and the bottom nav)
+    squeeze = w / h < 0.85 ? 0.12 : 1;
+    const facePx = phone()
+      ? Math.round(Math.min(w - 48, (h - 170) * 0.9))
+      : Math.round(Math.min(h * 0.6, w * 0.86, 760));
     document.documentElement.style.setProperty('--face', facePx + 'px');
     for (const id of order) faceObjs[id].scale.setScalar(S / facePx);
+    facePxNow = facePx;
     const focal = (h / 2) / Math.tan((FOV / 2) * D2R);
     baseDist = (S * focal) / facePx + H;
   }
@@ -340,7 +358,7 @@ export function createScene({ faces, order, reduceMotion, onTelemetry, onPick })
   /* ---- drag to orbit; let go facing another face and the robot goes there */
   let pd = null;
   css.domElement.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || reduceMotion) return;
+    if (e.button !== 0 || reduceMotion || e.pointerType === 'touch') return; // touch swipes are handled in main.js
     if (e.target.closest('.face') && !e.target.closest('.fh')) return; // faces scroll/select; their header is a grab handle
     pd = { x: e.clientX, y: e.clientY, id: e.pointerId, on: false, az0: drag.az, el0: drag.el };
   });
@@ -369,6 +387,26 @@ export function createScene({ faces, order, reduceMotion, onTelemetry, onPick })
     cam.az.x += drag.az; cam.el.x += drag.el; drag.az = drag.el = 0;
     if (best !== cur) onPick(best);
   });
+
+  /* ------------------------------------------------------------ the faces */
+  const e3 = (v) => (Math.abs(v) < 1e-10 ? 0 : v);
+  let facePxNow = 640;
+  function renderFaces() {
+    const w = innerWidth, h = innerHeight;
+    const fov = camera.projectionMatrix.elements[5] * (h / 2);
+    cscene.updateMatrixWorld();
+    const c = camera.matrixWorldInverse.elements;
+    // same conversions as three's CSS3DRenderer (y flipped between three and CSS)
+    const camCSS = `translate(${w / 2}px,${h / 2}px) perspective(${fov}px) translateZ(${fov}px) matrix3d(${[
+      c[0], -c[1], c[2], c[3], c[4], -c[5], c[6], c[7], c[8], -c[9], c[10], c[11], c[12], -c[13], c[14], c[15]].map(e3).join(',')})`;
+    const half = facePxNow / 2;
+    for (const id of order) {
+      const o = faceObjs[id], m = o.matrixWorld.elements;
+      const obj = `matrix3d(${[m[0], m[1], m[2], m[3], -m[4], -m[5], -m[6], -m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]].map(e3).join(',')})`;
+      const t = `${camCSS} ${obj} translate(${-half}px,${-half}px)`;
+      if (o.userData.t !== t) { o.userData.el.style.transform = t; o.userData.t = t; }
+    }
+  }
 
   /* ---------------------------------------------------------------- frame */
   const tmpQ = new THREE.Quaternion(), tmpE = new THREE.Euler(), tmpV = new THREE.Vector3(), up = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
@@ -406,8 +444,9 @@ export function createScene({ faces, order, reduceMotion, onTelemetry, onPick })
 
     // camera: orbit the (lagging) look target
     const f = 1 - Math.exp(-dt * 4); smx += (mx - smx) * f; smy += (my - smy) * f;
-    const idleA = reduceMotion ? 0 : Math.sin(t * 0.16) * 3 + Math.sin(t * 0.07) * 2;
-    const idleE = reduceMotion ? 0 : Math.sin(t * 0.21) * 1.6;
+    const calm = reduceMotion ? 0 : phone() ? 0.35 : 1; // phones: less sway, the face nearly fills the screen
+    const idleA = calm * (Math.sin(t * 0.16) * 3 + Math.sin(t * 0.07) * 2);
+    const idleE = calm * Math.sin(t * 0.21) * 1.6;
     const az = (cam.az.x + drag.az + smx * 9 + idleA) * D2R;
     const el = clamp(cam.el.x + drag.el - smy * 6 + idleE, -82, 82) * D2R;
     const dist = cam.dist.x * (1 + (reduceMotion ? 0 : Math.sin(t * 0.13) * 0.02));
@@ -475,7 +514,7 @@ export function createScene({ faces, order, reduceMotion, onTelemetry, onPick })
     }
 
     back.render(scene, camera);
-    css.render(cscene, camera);
+    renderFaces();
     front.render(fscene, camera);
 
     if (frameN % 3 === 0) {

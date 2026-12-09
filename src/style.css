@@ -32,7 +32,7 @@ em { font-style: normal; }
 #world { position: fixed; inset: 0; }
 #world .gl, #world .css3d { position: absolute; inset: 0; }
 .gl-back { z-index: 0; }
-.css3d { z-index: 1; cursor: grab; touch-action: none; } /* main.js scrolls faces itself */
+.css3d { z-index: 1; cursor: grab; touch-action: none; overflow: hidden; } /* main.js scrolls faces itself */
 .gl-front { z-index: 2; pointer-events: none; }
 .grabbing, .grabbing * { cursor: grabbing !important; user-select: none !important; }
 #faces { position: fixed; left: -9999px; top: 0; visibility: hidden; }
@@ -384,4 +384,41 @@ em { font-style: normal; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .01s !important; }
+}
+
+/* -------------------------------------------------- 'next' at the end of a face */
+.fnext {
+  all: unset; box-sizing: border-box; cursor: pointer; margin-top: 26px; width: 100%;
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 14px 16px; background: var(--k); color: var(--ink);
+  font: 500 .82em/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase;
+  border-top: 4px solid var(--red); transition: background .15s;
+}
+.fnext b { font: 850 1.35em/1 var(--sans); font-stretch: 120%; color: var(--red-hi); white-space: nowrap; }
+.fnext:hover, .fnext:focus-visible { background: var(--red); }
+.fnext:hover b, .fnext:focus-visible b { color: #fff; }
+
+/* phones: the live face is laid out ~1:1 on screen, so give it real text sizes */
+@media (max-width: 760px) {
+  .face { font-size: 12.5px; }
+  .fb { padding: 16px 14px 16px; }
+  .fh-n { padding: 10px 11px; }
+  .fh-t { font-size: 1.45em; padding: 8px 11px; }
+  .hero-name { font-size: calc(var(--face) * .125); }
+  .big-line { font-size: calc(var(--face) * .085); }
+  .stat b { font-size: calc(var(--face) * .1); }
+  #cmd, .prompt { font-size: 16px; } /* < 16px makes iOS zoom the page on focus */
+  .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips button { flex: none; padding: 4px 10px; }
+  .stack { grid-template-columns: 1fr 1fr; }
+  .stack-col h4 { padding: 6px 9px; }
+  .stack-col ul { padding: 6px 9px 8px; }
+  .contact-links { grid-template-columns: 1fr; }
+  .cue { display: none; }
+  .hud-top { top: calc(12px + env(safe-area-inset-top, 0px)); }
+  .sections { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .modal { padding: 10px; }
+  .close { position: fixed; top: 20px; right: 20px; z-index: 90; font-size: 0; padding: 10px 14px; box-shadow: 0 4px 16px rgba(0, 0, 0, .5); }
+  .close::after { content: '✕ close'; font-size: 13px; letter-spacing: .06em; }
 }

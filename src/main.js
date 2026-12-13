@@ -141,6 +141,9 @@ tele.innerHTML = `
 const cabEls = [...tele.querySelectorAll('.cab')];
 const tv = Object.fromEntries([...tele.querySelectorAll('[data-k]')].map((b) => [b.dataset.k, b]));
 const statusEl = $('#status');
+const dropBtn = $('#drop');
+if (reduceMotion) dropBtn.hidden = true;
+dropBtn.addEventListener('click', () => scene.drop());
 function onTelemetry(t) {
   t.cables.forEach((c, i) => {
     const el = cabEls[i];
@@ -156,7 +159,10 @@ function onTelemetry(t) {
   tv.rx.textContent = dg(t.rot[0]); tv.ry.textContent = dg(t.rot[1]); tv.rz.textContent = dg(t.rot[2]);
   tv.az.textContent = dg(t.cam[0]); tv.el.textContent = dg(t.cam[1]); tv.r.textContent = t.cam[2].toFixed(2) + ' m';
   document.documentElement.classList.toggle('moving', t.moving);
-  statusEl.innerHTML = `<i></i>${t.moving ? 'winches running' : 'holding position'} <span>· 8/8 cables in tension</span>`;
+  const DROP = { arm: 'drop test armed', fall: 'hooks released', boom: 'end effector lost', flight: 'spare inbound · firing hooks', catch: 'caught · re-tensioning' };
+  statusEl.innerHTML = `<i></i>${DROP[t.phase] || (t.moving ? 'winches running' : 'holding position')} <span>· ${t.latched}/8 cables in tension</span>`;
+  document.documentElement.classList.toggle('dropping', t.phase !== 'idle');
+  dropBtn.disabled = t.phase !== 'idle';
 }
 const clockEl = $('#clock');
 const tickClock = () => { const d = new Date(); clockEl.textContent = `${d.toISOString().slice(0, 10)} ${d.toTimeString().slice(0, 8)}`; };
@@ -525,6 +531,7 @@ const COMMANDS = {
     desc: 'the correct command',
     run: () => typeOut(['<span class="acc">[ok]</span> verifying candidate…', '<span class="acc">[ok]</span> surgical robotics · rocket avionics · bionic limbs', '<span class="acc">[ok]</span> overclocked', `→ ${faceLink('contact', 'initiate contact')}`], 220),
   },
+  drop: { desc: 'drop test the end effector', run: () => print(scene.drop() ? '<span class="err">[!!]</span> releasing all 8 hooks. stand clear.' : '<span class="dim">drop test unavailable right now.</span>') },
   date: { run: () => print(new Date().toString()) },
   echo: { run: (a) => print(esc(a || '')) },
   history: { run: () => print(cmdHistory.map((h, i) => `  ${String(i + 1).padStart(3)}  ${esc(h)}`).join('\n') || '<span class="dim">empty</span>') },

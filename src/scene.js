@@ -722,10 +722,10 @@ export function createScene({ faces, order, labels = [], reduceMotion, onPick, o
   }
   function lean(i, amt) { leanTo = i; leanAmt = amt; }
   // step outside: the live screen shuts down and the camera backs off for a walk-around
-  function external(on) {
+  function external(on, { intro = false } = {}) {
     if (on === ext || cur < 0) return;
     ext = on;
-    if (on) { powerOff(cur); SC.forEach((s) => (s.el.inert = true)); extHold = extPose(extIdx); fly(-1); }
+    if (on) { powerOff(cur); SC.forEach((s) => (s.el.inert = true)); extHold = extPose(extIdx); fly(-1, { intro }); }
     else { SC.forEach((s, j) => (s.el.inert = j !== cur)); fly(cur); }
   }
   function extView(d) {

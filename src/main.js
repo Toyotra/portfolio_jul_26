@@ -199,8 +199,10 @@ function setExtUI(on) {
     extCard.classList.remove('show'); void extCard.offsetWidth; extCard.classList.add('show');
     typeTag();
   } else tagRun++;
+  const want = on ? 'jet' : ORDER[cur];
+  if (want && location.hash.slice(1) !== want) history.replaceState(null, '', '#' + want);
 }
-function setExt(on) { if (on === extOn) return; scene.external(on); setExtUI(on); }
+function setExt(on, opts) { if (on === extOn) return; scene.external(on, opts); setExtUI(on); }
 function extView(d) { scene.extView(d); $('#ext-name').textContent = scene.extName; }
 $('#ext-back').addEventListener('click', () => setExt(false));
 $('#ext-prev').addEventListener('click', () => extView(-1));
@@ -343,7 +345,7 @@ $('#sections').addEventListener('pointerover', (e) => {
 });
 $('#sections').addEventListener('pointerleave', () => { if (!acc) scene.lean(-1, 0); });
 document.addEventListener('click', (e) => { const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); go(a.dataset.go); } });
-addEventListener('hashchange', () => go(location.hash.slice(1)));
+addEventListener('hashchange', () => (location.hash === '#jet' ? setExt(true) : go(location.hash.slice(1))));
 addEventListener('resize', () => setInd());
 
 /* arrival: header decodes, numbers count, items cascade (CSS keyed on .arrive) */
@@ -639,9 +641,12 @@ addEventListener('keydown', (e) => {
 });
 
 /* -------------------------------------------------------------------- init */
-const start = ORDER.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
+// a section link (#builds …) opens that screen; otherwise the site opens on the jet view
+const linked = ORDER.includes(location.hash.slice(1));
+const start = linked ? location.hash.slice(1) : 'home';
 cur = -1;
-go(start); // not instant: the jet comes in out of the dark and the camera swoops to its first screen
+go(start); // not instant: the jet comes in out of the dark and the camera swoops in
+if (!linked) setExt(true, { intro: true });
 FACE.fit();
 new ResizeObserver(() => FACE.fit()).observe(body);
 FACE.render((x, y) => (face.rows[y][x] && face.rows[y][x] !== ' ' ? '.' : ' '));

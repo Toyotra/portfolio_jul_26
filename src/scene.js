@@ -708,10 +708,10 @@ export function createScene({ faces, order, labels = [], reduceMotion, onPick, o
     }
     const from = { pos: cam.pos.clone(), look: cam.look.clone(), up: cam.up.clone() };
     const ang = from.pos.clone().sub(C0).angleTo(dest.pos.clone().sub(C0));
-    // reduced motion (often switched on by Android battery saver) still flies, just shorter and without the swoop
-    flight = reduceMotion
-      ? { from, to, t: 0, dur: intro ? 1.6 : 0.9 + (ang / Math.PI) * 0.6, bump: 0 }
-      : { from, to, t: 0, dur: intro ? 3.6 : 1.5 + (ang / Math.PI) * 1.5, bump: 2500 + (intro ? 0 : (ang / Math.PI) * 7000) };
+    // reduced motion (often switched on by Android battery saver) still flies, a bit quicker. Same path:
+    // the outward bump is what keeps the camera clear of the hull, so it stays.
+    const quick = reduceMotion ? 0.75 : 1;
+    flight = { from, to, t: 0, dur: quick * (intro ? 3.6 : 1.5 + (ang / Math.PI) * 1.5), bump: 2500 + (intro ? 0 : (ang / Math.PI) * 7000) };
   }
   function go(i, { instant = false } = {}) {
     if (i === cur && !ext) return;
@@ -785,7 +785,7 @@ export function createScene({ faces, order, labels = [], reduceMotion, onPick, o
     // each screen is laid out at its own px size and read from where it lands ~1:1, filling the free space
     // (phones turn wide screens portrait, rotating the content on the glass)
     const side = Math.min(240, w * 0.17);
-    const avail = phone() ? [w - 24, h - 150] : [w - 2 * side, h - 210];
+    const avail = phone() ? [w - 16, h - 130] : [w - 2 * side, h - 210];
     const focal = (h / 2) / Math.tan((FOV / 2) * D2R);
     for (const s of SC) {
       s.portrait = phone() && s.W > s.H * 1.05;
@@ -874,7 +874,7 @@ export function createScene({ faces, order, labels = [], reduceMotion, onPick, o
     camera.updateMatrixWorld();
 
     // streaks
-    const sp = reduceMotion ? 0 : SPEED;
+    const sp = reduceMotion ? SPEED * 0.5 : SPEED; // reduced motion: calmer, but still visibly under way
     for (let i = 0; i < STREAKS; i++) {
       sZ[i] += sp * dt;
       if (sZ[i] > 30000) respawn(i, -90000 + Math.random() * 10000);

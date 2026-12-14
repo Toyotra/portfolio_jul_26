@@ -702,13 +702,16 @@ export function createScene({ faces, order, labels = [], reduceMotion, onPick, o
   // fly to screen `to`, or (to = -1) out to the held external view
   function fly(to, { instant = false, intro = false } = {}) {
     const dest = to >= 0 ? rest(to) : extHold;
-    if (instant || reduceMotion) {
+    if (instant) {
       cam.pos.copy(dest.pos); cam.look.copy(dest.look); cam.up.copy(dest.up);
       flight = null; if (to >= 0) powerOn(to); return;
     }
     const from = { pos: cam.pos.clone(), look: cam.look.clone(), up: cam.up.clone() };
     const ang = from.pos.clone().sub(C0).angleTo(dest.pos.clone().sub(C0));
-    flight = { from, to, t: 0, dur: intro ? 3.6 : 1.5 + (ang / Math.PI) * 1.5, bump: 2500 + (intro ? 0 : (ang / Math.PI) * 7000) };
+    // reduced motion (often switched on by Android battery saver) still flies, just shorter and without the swoop
+    flight = reduceMotion
+      ? { from, to, t: 0, dur: intro ? 1.6 : 0.9 + (ang / Math.PI) * 0.6, bump: 0 }
+      : { from, to, t: 0, dur: intro ? 3.6 : 1.5 + (ang / Math.PI) * 1.5, bump: 2500 + (intro ? 0 : (ang / Math.PI) * 7000) };
   }
   function go(i, { instant = false } = {}) {
     if (i === cur && !ext) return;

@@ -296,7 +296,6 @@ function buildJet() {
     // belly fairing: a shallow flat-bottomed keel; the toolchain screen sits flush in its floor
     const bp = (z, hw, yb) => ({ z, pts: [[hw, yb], [hw * 0.75, -150], [-hw * 0.75, -150], [-hw, yb]] });
     put('hull', loft([bp(-1500, 200, -430), bp(-800, 860, -640), bp(3300, 860, -640), bp(4100, 300, -470)]));
-    for (const sx of [-1, 1]) put('cyan', beamGeo(new THREE.Vector3(sx * 862, -642, -700), new THREE.Vector3(sx * 862, -642, 3200), 14));
     // tail block between the fins: its rear face is the contact screen
     put('hull', sideways([[4300, 330], [6600, 330], [6384, 1388], [5400, 1388]], 1160));
     for (const sx of [-1, 1]) put('cyan', beamGeo(new THREE.Vector3(sx * 580, 1392, 5400), new THREE.Vector3(sx * 580, 1392, 6384), 16));

@@ -4,8 +4,8 @@
     "nav": "jad menkara"
   },
   "work": {
-    "nav": "field log",
-    "title": "Field log"
+    "nav": "experience",
+    "title": "Experience"
   },
   "builds": {
     "nav": "builds",
@@ -18,8 +18,8 @@
     "kicker": "Receipts."
   },
   "stack": {
-    "nav": "toolchain",
-    "title": "Toolchain",
+    "nav": "skills",
+    "title": "Skills",
     "kicker": "What's loaded in the environment."
   },
   "contact": {

@@ -12,6 +12,7 @@ import sections from './data/sections.json';
 import CONTACT from './data/contact.json';
 import SKILLS from './data/skills.json';
 import STATS from './data/stats.json';
+import { skillIcon } from './skill-icons.js';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -65,7 +66,7 @@ ORDER.forEach((id, i) => {
 });
 $('.foot').textContent = sections.contact?.footer || '';
 
-/* field log */
+/* experience */
 function renderLog(list) {
   $('#log').innerHTML = list.map((w, i) => `
     <li style="--i:${Math.min(i, 12)}">
@@ -106,9 +107,12 @@ $('#honor-list').innerHTML = awards.map((a, i) => {
   return `<li style="--i:${Math.min(i + 2, 16)}"><span class="h-n">${pad2(i + 1)}</span><span class="h-title">${t}</span><span class="h-date">${esc(a.date)}</span></li>`;
 }).join('');
 
-/* toolchain */
-$('#stack-list').innerHTML = Object.entries(SKILLS).map(([k, v], i) =>
-  `<div class="stack-col" style="--i:${i}"><h4><span>${pad2(i + 1)}</span>${esc(k)}</h4><ul>${v.map((s) => `<li>${esc(s)}</li>`).join('')}</ul></div>`).join('');
+/* skills: one card per category, a tile with its logo per skill */
+$('#stack-list').innerHTML = Object.entries(SKILLS).map(([k, v], i) => `
+  <section class="stack-col" style="--i:${i}">
+    <h4><span>${pad2(i + 1)}</span>${esc(k)}<em>${v.length}</em></h4>
+    <ul>${v.map((s) => { const ic = skillIcon(s); return `<li style="--c:${ic.color}"><i class="sk-ic">${ic.svg}</i><b>${esc(s)}</b></li>`; }).join('')}</ul>
+  </section>`).join('');
 
 /* contact */
 const LINKS = [
@@ -456,11 +460,11 @@ const COMMANDS = {
     ], 12),
   },
   whoami: { desc: 'the short version', run: () => typeOut([`<span class="acc">${esc(home.bio?.title || '')}</span>`, ...BIO]) },
-  ls: { desc: 'list directory', run: () => print(['work/', 'builds/', 'honors/', 'toolchain/', 'contact/'].map((d) => `<span class="acc">${d}</span>`).join('  ') + '  resume.pdf  cat.jpg') },
+  ls: { desc: 'list directory', run: () => print(['experience/', 'builds/', 'honors/', 'skills/', 'contact/'].map((d) => `<span class="acc">${d}</span>`).join('  ') + '  resume.pdf  cat.jpg') },
   cd: {
     desc: 'fly to a screen: cd builds',
     run: (a) => {
-      const map = { work: 'work', builds: 'builds', honors: 'honors', toolchain: 'stack', stack: 'stack', contact: 'contact', '~': 'home', '..': 'home', home: 'home' };
+      const map = { work: 'work', experience: 'work', builds: 'builds', honors: 'honors', skills: 'stack', toolchain: 'stack', stack: 'stack', contact: 'contact', '~': 'home', '..': 'home', home: 'home' };
       const k = (a || '').replace(/\/$/, '');
       if (!k) return print('<span class="dim">cd where? try</span> cd builds');
       if (!map[k]) return print(`<span class="err">cd: no such directory: ${esc(a)}</span>`);
@@ -470,7 +474,7 @@ const COMMANDS = {
   },
   work: {
     desc: 'industry + research log',
-    run: () => typeOut(['<span class="acc">// field log</span>', ...work.map((w) => `  <span class="dim">${esc(w.date.padEnd(20))}</span>${esc(w.name)} <span class="dim">@ ${esc(w.company)}</span>`), faceLink('work', '→ go to full log')]),
+    run: () => typeOut(['<span class="acc">// experience</span>', ...work.map((w) => `  <span class="dim">${esc(w.date.padEnd(20))}</span>${esc(w.name)} <span class="dim">@ ${esc(w.company)}</span>`), faceLink('work', '→ go to experience')]),
   },
   community: { desc: 'non-profits, hackathons, teaching', run: () => typeOut(['<span class="acc">// community</span>', ...volunteer.map((w) => `  <span class="dim">${esc(w.date.padEnd(20))}</span>${esc(w.name)} <span class="dim">@ ${esc(w.company)}</span>`)]) },
   fellowships: { desc: 'fellowships + cohorts', run: () => typeOut(['<span class="acc">// fellowships</span>', ...fellowships.map((w) => `  <span class="dim">${esc(w.date.padEnd(20))}</span>${esc(w.name)} <span class="dim">@ ${esc(w.company)}</span>`)]) },
@@ -550,7 +554,7 @@ async function exec(raw) {
 const names = Object.keys(COMMANDS);
 function suggest(v) {
   if (/^open \S*$/.test(v)) { const part = v.slice(5), p = projects.find((x) => x.slug.startsWith(part)); return p && part ? 'open ' + p.slug : ''; }
-  if (/^cd \S*$/.test(v)) { const part = v.slice(3), d = ['work', 'builds', 'honors', 'toolchain', 'contact'].find((x) => x.startsWith(part)); return d && part ? 'cd ' + d : ''; }
+  if (/^cd \S*$/.test(v)) { const part = v.slice(3), d = ['experience', 'builds', 'honors', 'skills', 'contact'].find((x) => x.startsWith(part)); return d && part ? 'cd ' + d : ''; }
   if (!v || v.includes(' ')) return '';
   return names.find((n) => n.startsWith(v) && n !== v) || '';
 }

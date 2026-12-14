@@ -323,13 +323,15 @@ em { font-style: normal; }
 }
 @keyframes fade { from { opacity: 0; } }
 .dossier-inner, .vault-inner, .resume-inner {
-  position: relative; max-height: 100%; overflow: auto; background: linear-gradient(180deg, #0c1a36, #070f22); color: var(--ink);
+  position: relative; max-height: 100%; overflow: hidden auto; background: linear-gradient(180deg, #0c1a36, #070f22); color: var(--ink);
   border: 1px solid var(--line); border-top: 2px solid var(--cyan);
   box-shadow: 0 0 0 1px rgba(94, 240, 255, .1), 0 30px 80px rgba(0, 0, 0, .6), 0 0 60px rgba(94, 240, 255, .12);
 }
 .dossier-inner { width: min(1200px, 100%); display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .resume-inner { width: min(480px, 100%); padding: 34px 28px; }
-.resume-inner h3, .d-text h3, .vault-main h3 { font: 900 clamp(26px, 3vw, 44px)/.95 var(--sans); font-stretch: 122%; text-transform: uppercase; margin: 10px 0 12px; }
+/* titles scale with their column (long one-word names like AUTOAGRINATOR must fit) */
+.d-text, .vault-main, .resume-inner { container-type: inline-size; }
+.resume-inner h3, .d-text h3, .vault-main h3 { font: 900 clamp(20px, 8.5cqi, 44px)/.95 var(--sans); font-stretch: 122%; text-transform: uppercase; margin: 10px 0 12px; overflow-wrap: anywhere; }
 .resume-inner .d-desc { margin: 0; overflow-wrap: anywhere; }
 .close { all: unset; cursor: pointer; position: absolute; top: 12px; right: 14px; z-index: 2; font-size: 11px; border: 1px solid var(--line); background: rgba(4, 5, 12, .8); padding: 5px 10px; }
 .close:hover { background: var(--cyan); color: var(--space); }
@@ -339,7 +341,8 @@ em { font-style: normal; }
 .d-thumbs button { all: unset; cursor: pointer; flex: none; width: 64px; height: 48px; opacity: .45; border: 1px solid transparent; }
 .d-thumbs button.on { opacity: 1; border-color: var(--cyan); }
 .d-thumbs img { width: 100%; height: 100%; object-fit: cover; aspect-ratio: auto; }
-.d-text { padding: 34px 28px; }
+.d-text { padding: 34px 28px; min-width: 0; }
+.d-tag { padding-right: 70px; } /* clear of the close button */
 .d-tag { color: var(--cyan); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; margin: 0; }
 .d-date { color: var(--dim); font-size: 12px; margin: 0 0 18px; }
 .d-desc { margin: 0 0 16px; }

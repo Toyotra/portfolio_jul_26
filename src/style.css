@@ -343,7 +343,7 @@ em { font-style: normal; }
 }
 .dossier-inner { width: min(1200px, 100%); display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .resume-inner { width: min(480px, 100%); padding: 34px 28px; }
-/* titles scale with their column (long one-word names like AUTOAGRINATOR must fit) */
+/* titles scale with their column (long one-word names must fit) */
 .d-text, .vault-main, .resume-inner { container-type: inline-size; }
 .resume-inner h3, .d-text h3, .vault-main h3 { font: 900 clamp(20px, 8.5cqi, 44px)/.95 var(--sans); font-stretch: 122%; text-transform: uppercase; margin: 10px 0 12px; overflow-wrap: anywhere; }
 .resume-inner .d-desc { margin: 0; overflow-wrap: anywhere; }

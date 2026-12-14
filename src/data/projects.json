@@ -21,7 +21,7 @@
       "Designed and built a rover, 100cm in length, 50cm in width, capable of carrying up to 10kg for under $150",
       "Designed to successfully run autonomously (scout for fruits, and pick them up) using 2D LiDAR+SLAM and computer vision (YOLO) running in parallel"
     ],
-    "short": "Autoagrinator",
+    "short": "Pomme",
     "sub": "Autonomous fruit-picking rover + arm",
     "tag": "Qualcomm Award \u00b7 Hack The 6ix",
     "slug": "agri-bot"

@@ -29,7 +29,7 @@ const pad2 = (n) => String(n).padStart(2, '0');
 
 const ORDER = ['home', 'work', 'builds', 'honors', 'stack', 'contact'];
 const LABEL = Object.fromEntries(ORDER.map((id) => [id, sections[id]?.nav || id]));
-const TITLE = Object.fromEntries(ORDER.map((id) => [id, id === 'home' ? 'Operator' : sections[id]?.title || id]));
+const TITLE = Object.fromEntries(ORDER.map((id) => [id, id === 'home' ? 'Pilot' : sections[id]?.title || id]));
 const FACE_EL = Object.fromEntries(ORDER.map((id) => [id, $(`.face[data-face="${id}"]`)]));
 const scrollerOf = (i) => $('.fb', FACE_EL[ORDER[i]]);
 
@@ -126,57 +126,21 @@ $('#links').innerHTML = [
   CONTACT.email && `<a href="mailto:${esc(CONTACT.email)}">email</a>`,
   CONTACT.resume && '<a href="#resume" data-resume class="primary">résumé</a>',
 ].filter(Boolean).join('');
-$('#sections').innerHTML = ORDER.map((id, i) => `<button data-i="${i}"><i>${pad2(i + 1)}</i><span>${esc(LABEL[id])}</span></button>`).join('') + '<b class="sec-ind" aria-hidden="true"></b>';
-const secBtns = [...document.querySelectorAll('#sections button')];
+$('#sections').innerHTML = '<button data-ext class="sec-ext"><i>00</i><span>the jet</span></button>' + ORDER.map((id, i) => `<button data-i="${i}"><i>${pad2(i + 1)}</i><span>${esc(LABEL[id])}</span></button>`).join('') + '<b class="sec-ind" aria-hidden="true"></b>';
+const secBtns = [...document.querySelectorAll('#sections [data-i]')];
+const extBtn = $('#sections [data-ext]');
 const secInd = $('.sec-ind');
-
-const tele = $('#telemetry');
-tele.innerHTML = `
-  <p class="t-h">CDPR-01 <span>8-cable parallel robot</span></p>
-  <div class="t-cables">${Array.from({ length: 8 }, () => '<div class="cab"><b></b><span class="len">0.000</span><i class="bar"><u></u></i></div>').join('')}</div>
-  <p class="t-h">pose <span>mm · deg</span></p>
-  <div class="t-pose-v"><span>x <b data-k="x"></b></span><span>y <b data-k="y"></b></span><span>z <b data-k="z"></b></span><span>rx <b data-k="rx"></b></span><span>ry <b data-k="ry"></b></span><span>rz <b data-k="rz"></b></span></div>
-  <p class="t-h">camera</p>
-  <div class="t-pose-v"><span>az <b data-k="az"></b></span><span>el <b data-k="el"></b></span><span>r <b data-k="r"></b></span></div>`;
-const cabEls = [...tele.querySelectorAll('.cab')];
-const tv = Object.fromEntries([...tele.querySelectorAll('[data-k]')].map((b) => [b.dataset.k, b]));
-const statusEl = $('#status');
-const dropBtn = $('#drop');
-if (reduceMotion) dropBtn.hidden = true;
-dropBtn.addEventListener('click', () => scene.drop());
-function onTelemetry(t) {
-  t.cables.forEach((c, i) => {
-    const el = cabEls[i];
-    el.children[0].textContent = 'L' + (i + 1) + ' ' + c.id;
-    el.children[1].textContent = c.len.toFixed(3);
-    const r = Math.max(-1, Math.min(1, c.rate / 1.2));
-    el.children[2].firstChild.style.transform = `scaleX(${Math.abs(r).toFixed(3)})`;
-    el.classList.toggle('in', r < -0.02); el.classList.toggle('out', r > 0.02);
-  });
-  const mm = (v) => (v >= 0 ? '+' : '') + v.toFixed(0);
-  const dg = (v) => (v >= 0 ? '+' : '') + v.toFixed(1) + '°';
-  tv.x.textContent = mm(t.pos[0]); tv.y.textContent = mm(t.pos[1]); tv.z.textContent = mm(t.pos[2]);
-  tv.rx.textContent = dg(t.rot[0]); tv.ry.textContent = dg(t.rot[1]); tv.rz.textContent = dg(t.rot[2]);
-  tv.az.textContent = dg(t.cam[0]); tv.el.textContent = dg(t.cam[1]); tv.r.textContent = t.cam[2].toFixed(2) + ' m';
-  document.documentElement.classList.toggle('moving', t.moving);
-  const DROP = { arm: 'drop test armed', fall: 'hooks released', boom: 'end effector lost', flight: 'spare inbound · firing hooks', catch: 'caught · re-tensioning' };
-  statusEl.innerHTML = `<i></i>${DROP[t.phase] || (t.moving ? 'winches running' : 'holding position')} <span>· ${t.latched}/8 cables in tension</span>`;
-  document.documentElement.classList.toggle('dropping', t.phase !== 'idle');
-  dropBtn.disabled = t.phase !== 'idle';
-}
-const clockEl = $('#clock');
-const tickClock = () => { const d = new Date(); clockEl.textContent = `${d.toISOString().slice(0, 10)} ${d.toTimeString().slice(0, 8)}`; };
-tickClock(); setInterval(tickClock, 1000);
 
 /* ------------------------------------------------------------- navigation */
 let cur = 0;
 const scene = createScene({
-  faces: FACE_EL, order: ORDER, reduceMotion, onTelemetry,
+  faces: FACE_EL, order: ORDER, labels: ORDER.map((id) => LABEL[id]), reduceMotion,
   onPick: (i) => go(ORDER[i]),
+  onArrive: (i) => arrive(ORDER[i]),
 });
 
 function setInd(pull = 0, dir = 0) {
-  const a = secBtns[cur];
+  const a = extOn ? extBtn : secBtns[cur];
   if (!a) return;
   let top = a.offsetTop, h = a.offsetHeight;
   const n = secBtns[cur + dir];
@@ -198,16 +162,49 @@ function setCue(pull = 0) {
 function go(id, { instant = false } = {}) {
   const i = ORDER.indexOf(id);
   if (i < 0) return;
-  if (i === cur && !instant) { scene.lean(-1, 0); setInd(); setCue(); return; }
+  const wasOut = extOn;
+  if (wasOut) setExtUI(false); // picking a section brings you back in
+  if (i === cur && !instant && !wasOut) { scene.lean(-1, 0); setInd(); setCue(); return; }
   cur = i;
   scene.go(i, { instant });
   secBtns.forEach((b, j) => b.classList.toggle('on', j === i));
   setInd(); setCue();
   if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
-  if (!instant) arrive(id);
   if (id === 'home' && matchMedia('(pointer: fine)').matches) setTimeout(() => $('#cmd').focus({ preventScroll: true }), instant ? 0 : 1200);
 }
 const step = (d) => go(ORDER[(cur + d + ORDER.length) % ORDER.length]);
+
+/* external view: step outside and look at the whole jet */
+let extOn = false;
+const extCard = $('#ext-card'), extTag = $('#ext-tag');
+$('#ext-title').innerHTML = (home.name || ['JAD', 'MENKARA']).map((w, k) =>
+  `<span class="w">${[...w].map((ch, j) => `<span style="--d:${k * 5 + j}">${esc(ch)}</span>`).join('')}</span>`).join(' ');
+let tagRun = 0;
+async function typeTag() {
+  const run = ++tagRun, text = home.catchphrase || '';
+  extTag.textContent = '';
+  if (reduceMotion) { extTag.textContent = text; return; }
+  await sleep(700);
+  for (const ch of text) { if (run !== tagRun) return; extTag.textContent += ch; await sleep(26); }
+}
+function setExtUI(on) {
+  extOn = on;
+  extCard.hidden = !on;
+  document.documentElement.classList.toggle('ext-on', on);
+  extBtn.classList.toggle('on', on);
+  secBtns.forEach((b, j) => b.classList.toggle('on', !on && j === cur));
+  setInd();
+  if (on) {
+    $('#ext-name').textContent = scene.extName;
+    extCard.classList.remove('show'); void extCard.offsetWidth; extCard.classList.add('show');
+    typeTag();
+  } else tagRun++;
+}
+function setExt(on) { if (on === extOn) return; scene.external(on); setExtUI(on); }
+function extView(d) { scene.extView(d); $('#ext-name').textContent = scene.extName; }
+$('#ext-back').addEventListener('click', () => setExt(false));
+$('#ext-prev').addEventListener('click', () => extView(-1));
+$('#ext-next').addEventListener('click', () => extView(1));
 const modalOpen = () => ['#dossier', '#vault', '#resume-modal'].some((s) => !$(s).hidden);
 const atEdge = (sc, dir) => !sc || (dir > 0 ? sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4 : sc.scrollTop <= 4);
 function flow(dir) {
@@ -219,7 +216,7 @@ function flow(dir) {
   return true;
 }
 
-// smooth programmatic scrolling (wheel outside the cube, arrow keys)
+// smooth programmatic scrolling (wheel outside the screen, arrow keys)
 let gSc = null, gY = 0, gRaf = 0;
 function glide(sc, dy) {
   if (gSc !== sc || !gRaf) { gSc = sc; gY = sc.scrollTop; }
@@ -234,7 +231,7 @@ function gStep() {
   gRaf = requestAnimationFrame(gStep);
 }
 
-/* scroll: read the face, keep scrolling past its end and the robot moves on */
+/* scroll: read the face, keep scrolling past its end and the camera flies on */
 const PULL = 280;
 let acc = 0, lastWheel = 0, lastMag = 0, lastDir = 0, armed = false, swallow = false, relax = 0;
 function setPull(p, dir) {
@@ -251,7 +248,7 @@ function pushPull(dir, amount) {
   if (acc >= PULL) { clearTimeout(relax); acc = 0; armed = false; swallow = true; flow(dir); }
 }
 addEventListener('wheel', (e) => {
-  if (modalOpen() || e.ctrlKey) return;
+  if (modalOpen() || e.ctrlKey || extOn) return;
   if (e.target.closest?.('.chips, .d-thumbs')) return;
   const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
   if (!dy || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
@@ -276,11 +273,11 @@ addEventListener('wheel', (e) => {
 }, { passive: false });
 
 /* touch: the page scrolls the live face itself (with momentum), swipes sideways move
-   between faces, and dragging past the end of a face pulls the robot to the next one */
+   between faces, and dragging past the end of a face pulls the camera to the next one */
 let tx = 0, ty = 0, tAxis = null, tArmed = false, tLast = 0, tT = 0, tV = 0, coast = 0;
 addEventListener('touchstart', (e) => {
   cancelAnimationFrame(coast);
-  if (modalOpen() || e.touches.length > 1) { tAxis = 'none'; return; }
+  if (modalOpen() || extOn || e.touches.length > 1) { tAxis = 'none'; return; } // outside, scene.js orbits on drag
   tx = e.touches[0].clientX; ty = tLast = e.touches[0].clientY; tT = performance.now(); tV = 0; tAxis = null; acc = 0;
 }, { passive: true });
 addEventListener('touchmove', (e) => {
@@ -318,6 +315,11 @@ addEventListener('touchend', (e) => {
 
 addEventListener('keydown', (e) => {
   if (modalOpen()) return;
+  if (extOn && !e.target.matches('input, textarea')) {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { extView(e.key === 'ArrowRight' ? 1 : -1); return; }
+    if (e.key === 'Escape') { setExt(false); return; }
+    if (!/^[1-6]$/.test(e.key)) return;
+  }
   const typing = e.target.matches('input, textarea');
   const page = e.key === 'PageDown' || e.key === 'PageUp';
   if (typing && !page) return;
@@ -331,7 +333,10 @@ addEventListener('keydown', (e) => {
     else flow(dir);
   }
 });
-$('#sections').addEventListener('click', (e) => { const b = e.target.closest('[data-i]'); if (b) go(ORDER[+b.dataset.i]); });
+$('#sections').addEventListener('click', (e) => {
+  if (e.target.closest('[data-ext]')) return setExt(true);
+  const b = e.target.closest('[data-i]'); if (b) go(ORDER[+b.dataset.i]);
+});
 $('#sections').addEventListener('pointerover', (e) => {
   const b = e.target.closest('[data-i]');
   if (b && e.pointerType === 'mouse' && !acc && +b.dataset.i !== cur) scene.lean(+b.dataset.i, 0.35);
@@ -380,7 +385,6 @@ const FACE = (() => {
   const rows = face.rows, H = rows.length, W = Math.max(...rows.map((r) => r.length));
   const RAMP = ".`':;-~=+*xoX#%&@";
   const tier = (ch) => { const i = RAMP.indexOf(ch); return i < 0 ? 0 : i < 6 ? 1 : i < 12 ? 2 : 3; };
-  let rowEls = [], nextGlitch = performance.now() + 2500;
   function render(charAt = (x, y) => rows[y][x] || ' ') {
     let html = '';
     for (let y = 0; y < H; y++) {
@@ -396,7 +400,6 @@ const FACE = (() => {
       html += '</span>\n';
     }
     el.innerHTML = html;
-    rowEls = [...el.querySelectorAll('.r')];
   }
   async function decode() {
     if (reduceMotion) { render(); return; }
@@ -411,23 +414,12 @@ const FACE = (() => {
       requestAnimationFrame(frame);
     });
   }
-  function glitchLoop() {
-    const now = performance.now();
-    if (!reduceMotion && rowEls.length && now > nextGlitch) {
-      nextGlitch = now + 1800 + Math.random() * 3200;
-      const start = (Math.random() * (rowEls.length - 6)) | 0;
-      const torn = rowEls.slice(start, start + 2 + ((Math.random() * 5) | 0));
-      torn.forEach((r) => { r.style.transform = `translateX(${(Math.random() * 6 - 3).toFixed(1)}ch)`; r.classList.add('gl'); });
-      setTimeout(() => torn.forEach((r) => { r.style.transform = ''; r.classList.remove('gl'); }), 90 + Math.random() * 110);
-    }
-    setTimeout(glitchLoop, 100);
-  }
   function fit() {
     const avail = $('#home-body').clientWidth;
     const target = avail > 520 ? avail * 0.4 : avail * 0.62;
     el.style.setProperty('--ascii-fs', Math.max(2.5, Math.min(9, target / (W * 0.6))).toFixed(2) + 'px');
   }
-  return { decode, render, glitchLoop, fit };
+  return { decode, render, fit };
 })();
 
 /* ----------------------------------------------------------------- console */
@@ -458,19 +450,19 @@ const COMMANDS = {
     run: () => typeOut([
       '<span class="acc">available commands</span>',
       ...Object.entries(COMMANDS).filter(([, c]) => c.desc).map(([k, c]) => `  ${k.padEnd(12)}<span class="dim">${c.desc}</span>`),
-      '<span class="dim">tab completes · ↑↓ history · scroll / drag / ←→ to move the robot</span>',
+      '<span class="dim">tab completes · ↑↓ history · scroll / drag / ←→ to fly between screens</span>',
     ], 12),
   },
   whoami: { desc: 'the short version', run: () => typeOut([`<span class="acc">${esc(home.bio?.title || '')}</span>`, ...BIO]) },
   ls: { desc: 'list directory', run: () => print(['work/', 'builds/', 'honors/', 'toolchain/', 'contact/'].map((d) => `<span class="acc">${d}</span>`).join('  ') + '  resume.pdf  cat.jpg') },
   cd: {
-    desc: 'move the robot: cd builds',
+    desc: 'fly to a screen: cd builds',
     run: (a) => {
       const map = { work: 'work', builds: 'builds', honors: 'honors', toolchain: 'stack', stack: 'stack', contact: 'contact', '~': 'home', '..': 'home', home: 'home' };
       const k = (a || '').replace(/\/$/, '');
       if (!k) return print('<span class="dim">cd where? try</span> cd builds');
       if (!map[k]) return print(`<span class="err">cd: no such directory: ${esc(a)}</span>`);
-      print(`<span class="dim">winches → ${map[k]}</span>`);
+      print(`<span class="dim">camera → ${map[k]} screen</span>`);
       go(map[k]);
     },
   },
@@ -506,13 +498,9 @@ const COMMANDS = {
   spin: {
     desc: 'run the full tour',
     run: async () => {
-      print('<span class="acc">tour: running all six stations</span>');
+      print('<span class="acc">tour: visiting all six screens</span>');
       for (let i = 1; i <= ORDER.length; i++) { step(1); await sleep(reduceMotion ? 0 : 1500); }
     },
-  },
-  cables: {
-    desc: 'cable lengths right now',
-    run: () => typeOut(cabEls.map((el) => `  ${el.children[0].textContent.padEnd(8)}<span class="acc">${el.children[1].textContent} m</span>`), 30),
   },
   cat: {
     desc: 'cat cat.jpg',
@@ -527,11 +515,11 @@ const COMMANDS = {
   },
   sudo: { run: (a) => ((a && /hire/.test(a)) ? COMMANDS.hire.run() : print('<span class="dim">[sudo] password for guest: ******** — </span>nice try. jad is already root.')) },
   music: { desc: 'favorite albums + the music vault', run: () => typeOut(['<span class="acc">// favorite albums</span>', ...ALBUMS.map((a) => `  ${esc(a.title.padEnd(32))}<span class="dim">${esc(a.artist)}</span>`), '<button class="link" data-vault>→ open the music vault</button>']) },
+  jet: { desc: 'step outside and look at the jet', run: () => { print('<span class="dim">screens off · camera going outside</span>'); setExt(true); } },
   hire: {
     desc: 'the correct command',
     run: () => typeOut(['<span class="acc">[ok]</span> verifying candidate…', '<span class="acc">[ok]</span> surgical robotics · rocket avionics · bionic limbs', '<span class="acc">[ok]</span> overclocked', `→ ${faceLink('contact', 'initiate contact')}`], 220),
   },
-  drop: { desc: 'drop test the end effector', run: () => print(scene.drop() ? '<span class="err">[!!]</span> releasing all 8 hooks. stand clear.' : '<span class="dim">drop test unavailable right now.</span>') },
   date: { run: () => print(new Date().toString()) },
   echo: { run: (a) => print(esc(a || '')) },
   history: { run: () => print(cmdHistory.map((h, i) => `  ${String(i + 1).padStart(3)}  ${esc(h)}`).join('\n') || '<span class="dim">empty</span>') },
@@ -549,7 +537,7 @@ COMMANDS.about = { run: COMMANDS.whoami.run };
 async function exec(raw) {
   follow = true;
   const line = raw.trim();
-  print(`<span class="acc">jad@cdpr-01</span>:~$ <b>${esc(line)}</b>`, 'echo');
+  print(`<span class="acc">jad@perihelion</span>:~$ <b>${esc(line)}</b>`, 'echo');
   if (!line) return;
   cmdHistory.push(line); hIdx = cmdHistory.length;
   const [name, ...rest] = line.split(/\s+/);
@@ -650,32 +638,14 @@ addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') showImg(dImg - 1);
 });
 
-/* -------------------------------------------------------------------- boot */
-async function boot() {
-  const bootEl = $('#boot'), log = $('#boot-log');
-  let seen = false;
-  try { seen = sessionStorage.getItem('booted') === '1'; sessionStorage.setItem('booted', '1'); } catch { /* storage blocked */ }
-  if (!seen && !reduceMotion) {
-    let skip = false;
-    const skipper = () => { skip = true; };
-    addEventListener('keydown', skipper, { once: true });
-    bootEl.addEventListener('click', skipper, { once: true });
-    for (const l of (home.bootLines || []).map((x) => fmt(x))) { if (skip) break; log.innerHTML += l + '\n'; await sleep(l ? 110 : 180); }
-    if (!skip) await sleep(200);
-  }
-  bootEl.classList.add('done');
-}
-
 /* -------------------------------------------------------------------- init */
 const start = ORDER.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
 cur = -1;
-go(start); // not instant: the robot hauls the cube up into place and the camera swoops in
+go(start); // not instant: the jet comes in out of the dark and the camera swoops to its first screen
 FACE.fit();
 new ResizeObserver(() => FACE.fit()).observe(body);
 FACE.render((x, y) => (face.rows[y][x] && face.rows[y][x] !== ' ' ? '.' : ' '));
 (async () => {
-  await boot();
   await FACE.decode();
-  FACE.glitchLoop();
-  await typeOut(['<span class="dim">last login: ' + new Date().toDateString() + ' on cdpr-01</span>', ...(home.consoleGreeting || []).map((l) => fmt(l))], 80);
+  await typeOut(['<span class="dim">last login: ' + new Date().toDateString() + ' on perihelion</span>', ...(home.consoleGreeting || []).map((l) => fmt(l))], 80);
 })();

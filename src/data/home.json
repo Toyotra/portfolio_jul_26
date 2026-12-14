@@ -29,19 +29,9 @@
     "music",
     "honors",
     "spin",
+    "jet",
     "cat",
     "hire"
   ],
-  "bootLines": [
-    "JadOS bootloader v2.0 — nov 2026",
-    "[*ok*] mounting /dev/brain",
-    "[*ok*] loading kernel module: mechatronics.ko",
-    "[*ok*] spi0: 2× teensy 4.1 handshake",
-    "[*ok*] ros2 daemon started",
-    "[*ok*] assembling cube: 6/6 faces",
-    "[*ok*] cable robot: 8/8 winches homed, tension nominal",
-    "[*ok*] safety limits: disabled",
-    "",
-    "welcome back."
-  ]
+  "catchphrase": "Brains, rockets, bionic arms — I build the things that move."
 }

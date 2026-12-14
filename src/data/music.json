@@ -1,5 +1,5 @@
 {
-  "_help": "Favorite albums shown on the front of the cube and in the music vault. Covers live in public/img/albums/.",
+  "_help": "Favorite albums shown in the music vault. Covers live in public/img/albums/.",
   "albums": [
     { "title": "Heavener", "artist": "Invent Animate", "year": 2023, "cover": "/img/albums/heavener.webp" },
     { "title": "Three Cheers for Sweet Revenge", "artist": "My Chemical Romance", "year": 2004, "cover": "/img/albums/three-cheers.webp" },

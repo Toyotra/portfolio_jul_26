@@ -12,11 +12,11 @@ const C = 2 * Math.PI * R;
 
 const SVG = `
 <svg class="cur-gear" viewBox="0 0 40 40" width="40" height="40">
-  <circle cx="20" cy="20" r="${R}" fill="none" stroke="currentColor" stroke-width="2"
+  <circle cx="20" cy="20" r="${R}" fill="none" stroke="currentColor" stroke-width="3"
     stroke-dasharray="${(C / TEETH) * 0.35} ${(C / TEETH) * 0.65}" />
 </svg>
 <svg class="cur-brk" viewBox="0 0 40 40" width="40" height="40">
-  <path d="M3 10V3h7 M30 3h7v7 M37 30v7h-7 M10 37H3v-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" />
+  <path d="M3 10V3h7 M30 3h7v7 M37 30v7h-7 M10 37H3v-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" />
 </svg>`;
 
 if (fine) {

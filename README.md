@@ -1,12 +1,25 @@
 # Jad Menkara — portfolio v3 (dec 2026)
 
-The site is one machine: **CDPR-01**, an 8-cable parallel robot standing in a huge dark hall. The end effector is a cube whose six faces are the site's sections.
+The site is one machine: **JM-01 PERIHELION**, a starfighter in deep space. Six screens in its skin are the site's sections, and you can fly it.
 
-- `src/scene.js`: three.js. The hall, four lattice towers, eight winches, the cables and the camera. Each face is real HTML mounted with `CSS3DRenderer`, so it stays crisp, scrollable and clickable. Every section has a pose for the cube. The pose is turned into cable lengths with the robot's inverse kinematics (`L_i = |A_i − (p + R·b_i)|`), and the winch drums turn by however much cable they pay out. The camera frames the live face, swoops wide between faces, drifts while idle, follows the mouse and can be dragged to orbit (let go facing another face and the robot goes there).
-- Three layers: WebGL behind (hall, towers, rear cables) → CSS3D faces → WebGL in front (cables + cube frame that pass in front of a face).
-- `src/main.js`: face content, the console, the HUD (live cable lengths / pose / camera), navigation, modals.
+- `src/scene.js`: three.js. Space, the jet, the six screens (real HTML pinned to the hull, so they stay crisp and clickable) and every camera move.
+- `src/main.js`: screen content, the console, the menu, pop-ups, and switching between the screens, the jet view and the cockpit.
+- `src/game/`: the playable part. The jet stays at the centre of the scene and space moves around it, so the screens never notice.
 
-Navigate by scrolling (read a face to its end, keep scrolling and the robot moves to the next one), the side list, ← → / ↑ ↓ / PgUp PgDn, keys 1–6, dragging the scene, swipes on mobile, `cd <face>` in the console, or links like `/#builds`.
+| file | what it does |
+| --- | --- |
+| `data.js` | the shared list: each project / experience with its asteroid, position, map marker and discovery status (starts fresh every visit) |
+| `index.js` | puts the game together; the only file the rest of the site talks to |
+| `input.js` · `flight.js` · `chase.js` | keys, mouse and touch · how the ship moves · third-person camera |
+| `asteroids.js` · `combat.js` · `capsules.js` · `effects.js` · `dust.js` | rocks · lasers, aiming and collisions · what's inside · sparks, rubble, trails · the specks you fly past |
+| `hud.js` · `map.js` · `sound.js` | cockpit overlay, name tags and radar · star chart · sound effects (off by default) |
+| `reveal.js` | the pop-up a capsule opens, one per project / job |
+
+New projects and jobs get an asteroid and a map marker automatically.
+
+**Flying:** W/S throttle, mouse (or A/D) steers and aims, click fires, shift boosts, space brakes, E opens a capsule, M map, Esc menu. Phones get a stick and buttons. A first visit hands over the controls after the title; links like `/#builds` go straight to that screen, `/#fly` straight to the cockpit, and nothing on the site requires playing.
+
+Navigate by scrolling (read a face to its end, keep scrolling and the camera flies to the next one), the side list, ← → / ↑ ↓ / PgUp PgDn, keys 1–6, dragging the scene, swipes on mobile, `cd <face>` in the console, or links like `/#builds`.
 
 ```
 npm install

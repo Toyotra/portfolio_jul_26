@@ -1,6 +1,7 @@
 import './style.css';
 import './cursor.js';
 import { createScene } from './scene.js';
+import { createGame } from './game/index.js';
 // all site content comes from Supabase (falls back to src/data/*.json), see content.js
 import {
   face, projects, experiences, awards, cats, music, home, sections,
@@ -8,7 +9,10 @@ import {
 } from './content.js';
 import { skillIcon } from './skill-icons.js';
 
-const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// the visitor's own choice (flight menu) wins over the system setting
+let savedMotion = null;
+try { savedMotion = localStorage.getItem('perihelion.calm'); } catch { /* private window */ }
+let reduceMotion = savedMotion ? savedMotion === '1' : matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -88,7 +92,7 @@ renderLog(work);
 /* builds */
 $('#grid').innerHTML = projects.map((p, i) => `
   <button class="card ${i === 0 ? 'wide' : ''}" style="--i:${Math.min(i, 12)}" data-open="${i}" aria-label="Open ${esc(p.short)}">
-    <span class="card-img"><img src="${p.thumbnail}" alt="" loading="lazy" /></span>
+    <span class="card-img"><img src="${p.thumbnail}" alt="" decoding="async" /></span>
     <span class="card-n">${pad2(i + 1)}/${pad2(projects.length)}</span>
     <span class="card-meta"><span class="card-tag">${esc(p.tag)}</span><h3>${esc(p.short)}</h3><p>${esc(p.sub)}</p></span>
   </button>`).join('');
@@ -124,9 +128,10 @@ $('#links').innerHTML = [
   CONTACT.email && `<a href="mailto:${esc(CONTACT.email)}">email</a>`,
   CONTACT.resume && '<a href="#resume" data-resume class="primary">résumé</a>',
 ].filter(Boolean).join('');
-$('#sections').innerHTML = '<button data-ext class="sec-ext"><i>00</i><span>the jet</span></button>' + ORDER.map((id, i) => `<button data-i="${i}"><i>${pad2(i + 1)}</i><span>${esc(LABEL[id])}</span></button>`).join('') + '<b class="sec-ind" aria-hidden="true"></b>';
+$('#sections').innerHTML = '<button data-fly class="sec-fly"><i>▶</i><span>fly</span></button><button data-ext class="sec-ext"><i>00</i><span>the jet</span></button>' + ORDER.map((id, i) => `<button data-i="${i}"><i>${pad2(i + 1)}</i><span>${esc(LABEL[id])}</span></button>`).join('') + '<b class="sec-ind" aria-hidden="true"></b>';
 const secBtns = [...document.querySelectorAll('#sections [data-i]')];
 const extBtn = $('#sections [data-ext]');
+const flyBtn = $('#sections [data-fly]');
 const secInd = $('.sec-ind');
 
 /* ------------------------------------------------------------- navigation */
@@ -138,7 +143,7 @@ const scene = createScene({
 });
 
 function setInd(pull = 0, dir = 0) {
-  const a = extOn ? extBtn : secBtns[cur];
+  const a = exploring ? flyBtn : extOn ? extBtn : secBtns[cur];
   if (!a) return;
   let top = a.offsetTop, h = a.offsetHeight;
   const n = secBtns[cur + dir];
@@ -160,10 +165,12 @@ function setCue(pull = 0) {
 function go(id, { instant = false } = {}) {
   const i = ORDER.indexOf(id);
   if (i < 0) return;
-  const wasOut = extOn;
-  if (wasOut) setExtUI(false); // picking a section brings you back in
+  const wasOut = extOn || exploring;
+  if (exploring) land();
+  if (extOn) setExtUI(false); // picking a section brings you back in
   if (i === cur && !instant && !wasOut) { scene.lean(-1, 0); setInd(); setCue(); return; }
   cur = i;
+  document.documentElement.dataset.sec = id; // the HUD wears this screen's colours
   scene.go(i, { instant });
   secBtns.forEach((b, j) => b.classList.toggle('on', j === i));
   setInd(); setCue();
@@ -174,6 +181,23 @@ const step = (d) => go(ORDER[(cur + d + ORDER.length) % ORDER.length]);
 
 /* external view: step outside and look at the whole jet */
 let extOn = false;
+/* the cockpit: flying is one more camera mode, next to the jet view and the screens */
+let exploring = false;
+function fly() {
+  if (exploring) return;
+  if (extOn) setExtUI(false);
+  exploring = true;
+  document.activeElement?.blur?.();
+  scene.lean(-1, 0); scene.explore();
+  exploreUI(true);
+}
+function land() { exploring = false; game.leave(); exploreUI(false); }
+function exploreUI(on) {
+  document.documentElement.classList.toggle('exploring', on);
+  flyBtn.classList.toggle('on', on);
+  if (on) { secBtns.forEach((b) => b.classList.remove('on')); document.documentElement.dataset.sec = 'jet'; history.replaceState(null, '', '#fly'); }
+  setInd();
+}
 const extCard = $('#ext-card'), extTag = $('#ext-tag');
 $('#ext-title').innerHTML = (home.name || ['JAD', 'MENKARA']).map((w, k) =>
   `<span class="w">${[...w].map((ch, j) => `<span style="--d:${k * 5 + j}">${esc(ch)}</span>`).join('')}</span>`).join(' ');
@@ -198,14 +222,17 @@ function setExtUI(on) {
     typeTag();
   } else tagRun++;
   const want = on ? 'jet' : ORDER[cur];
+  if (want) document.documentElement.dataset.sec = want;
   if (want && location.hash.slice(1) !== want) history.replaceState(null, '', '#' + want);
 }
-function setExt(on, opts) { if (on === extOn) return; scene.external(on, opts); setExtUI(on); }
+function setExt(on, opts) { if (on === extOn) return; if (exploring) land(); scene.external(on, opts); setExtUI(on); }
 function extView(d) { scene.extView(d); $('#ext-name').textContent = scene.extName; }
 $('#ext-back').addEventListener('click', () => setExt(false));
 $('#ext-prev').addEventListener('click', () => extView(-1));
 $('#ext-next').addEventListener('click', () => extView(1));
-const modalOpen = () => ['#dossier', '#vault', '#resume-modal'].some((s) => !$(s).hidden);
+// the 3D scene holds still behind a popup, which frees the whole machine for it
+new MutationObserver(() => { scene.pause(modalOpen()); document.documentElement.classList.toggle('popup', modalOpen()); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+const modalOpen = () => ['#dossier', '#vault', '#resume-modal', '#map', '#pause', '#find'].some((s) => $(s) && !$(s).hidden);
 const atEdge = (sc, dir) => !sc || (dir > 0 ? sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4 : sc.scrollTop <= 4);
 function flow(dir) {
   const n = cur + dir;
@@ -248,7 +275,7 @@ function pushPull(dir, amount) {
   if (acc >= PULL) { clearTimeout(relax); acc = 0; armed = false; swallow = true; flow(dir); }
 }
 addEventListener('wheel', (e) => {
-  if (modalOpen() || e.ctrlKey || extOn) return;
+  if (modalOpen() || e.ctrlKey || extOn || exploring) return;
   if (e.target.closest?.('.chips, .d-thumbs')) return;
   const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
   if (!dy || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
@@ -277,7 +304,7 @@ addEventListener('wheel', (e) => {
 let tx = 0, ty = 0, tAxis = null, tArmed = false, tLast = 0, tT = 0, tV = 0, coast = 0;
 addEventListener('touchstart', (e) => {
   cancelAnimationFrame(coast);
-  if (modalOpen() || extOn || e.touches.length > 1) { tAxis = 'none'; return; } // outside, scene.js orbits on drag
+  if (modalOpen() || extOn || exploring || e.touches.length > 1) { tAxis = 'none'; return; } // outside, scene.js orbits on drag
   tx = e.touches[0].clientX; ty = tLast = e.touches[0].clientY; tT = performance.now(); tV = 0; tAxis = null; acc = 0;
 }, { passive: true });
 addEventListener('touchmove', (e) => {
@@ -315,6 +342,7 @@ addEventListener('touchend', (e) => {
 
 addEventListener('keydown', (e) => {
   if (modalOpen()) return;
+  if (exploring && !/^[1-6]$/.test(e.key)) return; // the game has the keys (src/game/input.js); 1–6 still jump to a screen
   if (extOn && !e.target.matches('input, textarea')) {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { extView(e.key === 'ArrowRight' ? 1 : -1); return; }
     if (e.key === 'Escape') { setExt(false); return; }
@@ -334,16 +362,17 @@ addEventListener('keydown', (e) => {
   }
 });
 $('#sections').addEventListener('click', (e) => {
+  if (e.target.closest('[data-fly]')) return fly();
   if (e.target.closest('[data-ext]')) return setExt(true);
   const b = e.target.closest('[data-i]'); if (b) go(ORDER[+b.dataset.i]);
 });
 $('#sections').addEventListener('pointerover', (e) => {
   const b = e.target.closest('[data-i]');
-  if (b && e.pointerType === 'mouse' && !acc && +b.dataset.i !== cur) scene.lean(+b.dataset.i, 0.35);
+  if (b && e.pointerType === 'mouse' && !acc && !exploring && +b.dataset.i !== cur) scene.lean(+b.dataset.i, 0.35);
 });
 $('#sections').addEventListener('pointerleave', () => { if (!acc) scene.lean(-1, 0); });
 document.addEventListener('click', (e) => { const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); go(a.dataset.go); } });
-addEventListener('hashchange', () => (location.hash === '#jet' ? setExt(true) : go(location.hash.slice(1))));
+addEventListener('hashchange', () => (location.hash === '#jet' ? setExt(true) : location.hash === '#fly' ? fly() : go(location.hash.slice(1))));
 addEventListener('resize', () => setInd());
 
 /* arrival: header decodes, numbers count, items cascade (CSS keyed on .arrive) */
@@ -515,6 +544,8 @@ const COMMANDS = {
   },
   sudo: { run: (a) => ((a && /hire/.test(a)) ? COMMANDS.hire.run() : print('<span class="dim">[sudo] password for guest: ******** — </span>nice try. jad is already root.')) },
   music: { desc: 'favorite albums + the music vault', run: () => typeOut(['<span class="acc">// favorite albums</span>', ...ALBUMS.map((a) => `  ${esc(a.title.padEnd(32))}<span class="dim">${esc(a.artist)}</span>`), '<button class="link" data-vault>→ open the music vault</button>']) },
+  fly: { desc: 'take the controls', run: () => { print('<span class="dim">you have the stick</span>'); fly(); } },
+  map: { desc: 'star chart of every project + job', run: () => { input.blur(); game.openMap(); } },
   jet: { desc: 'step outside and look at the jet', run: () => { print('<span class="dim">screens off · camera going outside</span>'); setExt(true); } },
   hire: {
     desc: 'the correct command',
@@ -582,7 +613,7 @@ function modal(el, closeBtn) {
   const close = () => { el.hidden = true; back?.focus?.({ preventScroll: true }); };
   closeBtn.addEventListener('click', close);
   el.addEventListener('click', (e) => { if (e.target === el) close(); });
-  addEventListener('keydown', (e) => { if (!el.hidden && e.key === 'Escape') close(); });
+  addEventListener('keydown', (e) => { if (!el.hidden && e.key === 'Escape') { close(); e.preventDefault(); } }); // (prevented = handled: the game's own Escape leaves it alone)
   return { open, close };
 }
 const RESUME = modal($('#resume-modal'), $('#r-close'));
@@ -607,10 +638,35 @@ document.addEventListener('click', (e) => { if (e.target.closest('[data-vault]')
 const dossier = $('#dossier');
 const DOSSIER = modal(dossier, $('#d-close'));
 let dProj = null, dImg = 0;
+/* project pictures are fetched ahead, quietly, so a project opens with everything already there */
+const loaded = new Set(), loading = new Map();
+function load(src, priority = 'high') {
+  if (!loading.has(src)) loading.set(src, new Promise((ok, no) => {
+    const im = new Image();
+    im.fetchPriority = priority; im.decoding = 'async';
+    im.onload = () => { loaded.add(src); ok(im); }; // the resolved promise keeps the image, so it stays in memory
+    im.onerror = () => { loading.delete(src); no(new Error(src)); };
+    im.src = src;
+  }));
+  return loading.get(src);
+}
+const pics = (p) => (p.images.length ? p.images : [p.thumbnail]);
+async function preloadProjects() {
+  // card pictures, then the first picture of each project, then the rest; three at a time, so a slow line isn't swamped
+  const queue = [...new Set([...projects.map((p) => p.thumbnail), ...projects.map((p) => pics(p)[0]), ...projects.flatMap(pics)])];
+  const worker = async () => { while (queue.length) await load(queue.shift(), 'low').catch(() => {}); };
+  await Promise.all([worker(), worker(), worker()]);
+}
+if (document.readyState === 'complete') preloadProjects(); else addEventListener('load', preloadProjects, { once: true });
+// pointing at a card moves its pictures to the front
+$('#grid').addEventListener('pointerover', (e) => { const c = e.target.closest('[data-open]'); if (c) pics(projects[+c.dataset.open]).slice(0, 3).forEach((s) => load(s).catch(() => {})); });
 function showImg(i) {
   const imgs = dProj.images.length ? dProj.images : [dProj.thumbnail];
   dImg = (i + imgs.length) % imgs.length;
-  $('#d-img').src = imgs[dImg];
+  const el = $('#d-img'), ready = loaded.has(imgs[dImg]);
+  el.style.background = ready ? '' : `url("${dProj.thumbnail}") center / contain no-repeat`; // still on its way: show the card's picture, not the last project's
+  if (!ready) { el.removeAttribute('src'); load(imgs[dImg]).catch(() => {}); }
+  el.src = imgs[dImg];
   $('#d-img').alt = `${dProj.short} — image ${dImg + 1} of ${imgs.length}`;
   $('#d-thumbs').querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === dImg));
 }
@@ -626,7 +682,7 @@ function openDossier(i) {
   link.hidden = !dProj.link || dProj.link === '#';
   link.href = dProj.link || '#';
   const imgs = dProj.images.length ? dProj.images : [dProj.thumbnail];
-  $('#d-thumbs').innerHTML = imgs.length > 1 ? imgs.map((s, j) => `<button data-i="${j}" aria-label="Image ${j + 1}"><img src="${s}" alt="" loading="lazy" /></button>`).join('') : '';
+  $('#d-thumbs').innerHTML = imgs.length > 1 ? imgs.map((s, j) => `<button data-i="${j}" aria-label="Image ${j + 1}"><img src="${s}" alt="" decoding="async" /></button>`).join('') : '';
   showImg(0);
   DOSSIER.open();
 }
@@ -640,11 +696,28 @@ addEventListener('keydown', (e) => {
 
 /* -------------------------------------------------------------------- init */
 // a section link (#builds …) opens that screen; otherwise the site opens on the jet view
-const linked = ORDER.includes(location.hash.slice(1));
+const game = createGame({
+  stage: scene.stage, projects, experiences, modal, blocked: modalOpen, fly, exitTo: (id) => go(id),
+  canStart: () => extOn,
+  motion: {
+    get calm() { return reduceMotion; },
+    set(v) { reduceMotion = v; scene.setReduced(v); try { localStorage.setItem('perihelion.calm', v ? '1' : '0'); } catch { /* not remembered */ } },
+  },
+});
+scene.setPilot(game);
+$('#ext-fly').addEventListener('click', fly);
+const linked = ORDER.includes(location.hash.slice(1)), asked = location.hash;
 const start = linked ? location.hash.slice(1) : 'home';
 cur = -1;
 go(start); // not instant: the jet comes in out of the dark and the camera swoops in
 if (!linked) setExt(true, { intro: true });
+if (asked === '#fly') fly();
+// a fresh visit gets the jet and the title first, then the controls, unless they've already started doing something
+// (phones, reduced motion and direct links wait to be asked)
+else if (!linked && asked !== '#jet' && !reduceMotion && !matchMedia('(pointer: coarse)').matches) {
+  const timer = setTimeout(() => { if (extOn && !modalOpen()) fly(); }, 6500), stay = () => clearTimeout(timer);
+  for (const ev of ['pointerdown', 'keydown', 'wheel']) addEventListener(ev, stay, { once: true });
+}
 FACE.fit();
 new ResizeObserver(() => FACE.fit()).observe(body);
 FACE.render((x, y) => (face.rows[y][x] && face.rows[y][x] !== ' ' ? '.' : ' '));

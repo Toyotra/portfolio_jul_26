@@ -50,6 +50,7 @@ export function createInput({ surface, active, onKey }) {
   s.bindHold = (el, what) => {
     const on = (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); if (what === 'fire') s.fire = true; else held.add(what); s.used.add(what); };
     const off = () => { if (what === 'fire') s.fire = false; else held.delete(what); };
+    el.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press is a long press
     el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off);
   };
   return s;

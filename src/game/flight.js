@@ -16,15 +16,16 @@ export function createShip(att) {
   };
   s.update = (dt, input, horizon) => {
     const h = input.held, t = input.touch;
-    const sy = t.on ? t.y : dead(clamp(level(input.y, horizon), -1, 1));
-    const sx = clamp((t.on ? t.x : dead(clamp(input.x, -1, 1))) + (h.has('right') ? 0.85 : 0) - (h.has('left') ? 0.85 : 0), -1.25, 1.25);
-    const fwd = h.has('fwd') || t.on, boost = h.has('boost'), brake = h.has('brake');
+    const sy = t.on ? Math.sign(t.y) * Math.abs(t.y) ** 1.5 * 0.75 : dead(clamp(level(input.y, horizon), -1, 1));
+    const soft = (v) => Math.sign(v) * Math.abs(v) ** 1.5 * 0.8; // a thumb is blunter than a mouse
+    const sx = clamp((t.on ? soft(t.x) : dead(clamp(input.x, -1, 1))) + (h.has('right') ? 0.85 : 0) - (h.has('left') ? 0.85 : 0), -1.25, 1.25);
+    const fwd = h.has('fwd'), boost = h.has('boost'), brake = h.has('brake');
 
     if (s.energy <= 0) s.spent = true; else if (s.energy > 0.25) s.spent = false; // run it dry and it has to catch its breath
     s.boosting = boost && !s.spent && !brake;
     s.energy = clamp(s.energy + (s.boosting ? -dt / 4.5 : dt / 6), 0, 1);
 
-    const want = s.boosting ? BOOST : fwd ? CRUISE : h.has('back') ? REVERSE : 0;
+    const want = s.boosting ? BOOST : fwd ? CRUISE : h.has('back') ? REVERSE : CRUISE * (input.cruise || 0); // phones fly forward by themselves
     const rate = brake ? 4.5 : s.boosting ? 2.6 : want ? 2.4 : 0.7; // let go and it coasts
     s.speed += ((brake ? 0 : want) - s.speed) * (1 - Math.exp(-dt * rate));
 
@@ -34,6 +35,8 @@ export function createShip(att) {
     att.yaw += s.yawRate * dt;
     att.pitch = clamp(att.pitch + s.pitchRate * dt, -PITCH_MAX, PITCH_MAX);
     att.roll += (s.yawRate * 0.62 - att.roll) * (1 - Math.exp(-dt * 5)); // banked into the turn
+
+    if (input.cruise && !t.on) att.pitch *= Math.exp(-dt * 0.9); // and level off when the stick is let go
 
     const cp = Math.cos(att.pitch);
     s.fwd.set(-Math.sin(att.yaw) * cp, Math.sin(att.pitch), -Math.cos(att.yaw) * cp);

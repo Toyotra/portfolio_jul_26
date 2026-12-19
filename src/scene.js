@@ -1041,6 +1041,7 @@ export function createScene({ faces, order, labels = [], reduceMotion, onPick, o
   }, { passive: true });
   addEventListener('pointerup', (e) => {
     if (!pd) return;
+    if (e.pointerId !== pd.id) return;
     const was = pd.on, held = e.timeStamp - pd.lt > 80; pd = null;
     if (!was) return;
     document.documentElement.classList.remove('grabbing');
@@ -1058,6 +1059,8 @@ export function createScene({ faces, order, labels = [], reduceMotion, onPick, o
       if (best !== cur) onPick?.(best);
     } else drag.az = drag.el = 0;
   });
+
+  addEventListener('pointercancel', (e) => { if (pd?.id === e.pointerId) { pd = null; drag.az = drag.el = 0; document.documentElement.classList.remove('grabbing'); } });
 
   // watch the real frame rate: under ~50 fps for a while → draw fewer pixels. Once it's been smooth for a bit,
   // try going back up; if that proves too much, wait longer before the next try.

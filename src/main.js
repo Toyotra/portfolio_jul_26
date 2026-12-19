@@ -697,7 +697,7 @@ addEventListener('keydown', (e) => {
 /* -------------------------------------------------------------------- init */
 // a section link (#builds …) opens that screen; otherwise the site opens on the jet view
 const game = createGame({
-  stage: scene.stage, projects, experiences, modal, blocked: modalOpen, fly, exitTo: (id) => go(id),
+  stage: scene.stage, projects, experiences, modal, blocked: modalOpen, fly, exitTo: (id) => go(id || ORDER[cur]),
   canStart: () => extOn,
   motion: {
     get calm() { return reduceMotion; },

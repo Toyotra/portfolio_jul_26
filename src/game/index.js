@@ -21,7 +21,7 @@ export function createGame({ stage, projects, experiences, modal, blocked, canSt
   const registry = createRegistry({ projects, experiences }), sound = createSound();
   const ship = createShip(stage.att), chase = createChase(ship, () => stage.camera.aspect);
   const rocks = createAsteroids(registry, { count: touch ? 84 : 160, color: COLORS }), capsules = createCapsules(registry, COLORS), fx = createEffects(), dust = createDust(touch ? 500 : 1100);
-  let active = false, vis = 0, shook = 0, near = null;
+  let active = false, vis = 0, shook = 0, near = null, aloft = 0;
 
   const world = new THREE.Group(); world.visible = false; stage.scene.add(world);
   const combat = createCombat(stage.camera, {
@@ -48,7 +48,7 @@ export function createGame({ stage, projects, experiences, modal, blocked, canSt
   const menu = document.createElement('div');
   menu.className = 'modal'; menu.id = 'pause'; menu.hidden = true;
   menu.innerHTML = `<div class="resume-inner gpause" role="dialog" aria-modal="true" aria-labelledby="gp-t"><button class="close" aria-label="Close">esc ✕</button><p class="d-tag">paused</p><h3 id="gp-t">Flight menu</h3>
-    <dl>${(touch ? [['stick', 'fly + steer'], ['fire', 'shoot (aims for you)'], ['boost / brake', 'hold'], ['map', 'everything out there']]
+    <dl>${(touch ? [['stick', 'steer (it flies by itself)'], ['fire', 'shoot (aims for you)'], ['boost / brake', 'hold'], ['map', 'everything out there']]
     : [['W / S', 'forward / reverse'], ['mouse, A / D', 'steer + aim'], ['click', 'fire lasers'], ['shift', 'boost'], ['space', 'brake'], ['E', 'open a capsule'], ['M', 'map']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
     <div class="gp-btns"><button type="button" class="go" data-p="resume">resume</button><button type="button" data-p="map">map</button><button type="button" data-p="leave">portfolio view</button>
     <button type="button" data-p="sound"></button><button type="button" data-p="motion"></button><button type="button" data-p="reset">reset discoveries</button></div></div>`;
@@ -78,7 +78,7 @@ export function createGame({ stage, projects, experiences, modal, blocked, canSt
     },
   });
   input.touch.auto = touch;
-  const hud = createHud({ input, touch, entries: registry.entries, on: { map: openMap, pause: openMenu, sound: toggleSound, use: () => use(), fly, hint: () => { tips.off = true; try { localStorage.setItem('perihelion.tips', '0'); } catch { /* fine */ } } } });
+  const hud = createHud({ input, touch, entries: registry.entries, on: { map: openMap, pause: openMenu, exit: () => exitTo(), sound: toggleSound, use: () => use(), fly, hint: () => { tips.off = true; try { localStorage.setItem('perihelion.tips', '0'); } catch { /* fine */ } } } });
   labels(); hud.found = registry.found;
   registry.onChange(() => { hud.found = registry.found; });
 
@@ -101,15 +101,16 @@ export function createGame({ stage, projects, experiences, modal, blocked, canSt
   const K = (k) => `<kbd>${k}</kbd>`;
   function tip() {
     if (tips.off) return '';
-    if (!input.used.has('fwd')) return touch ? 'Push the stick to fly. Everything here is optional: the menu below works as always.' : `Hold ${K('W')} to fly and steer with the mouse. ${K('shift')} boosts, ${K('space')} brakes.`;
+    if (!input.used.has('fwd')) return touch ? 'It flies by itself. Steer with the stick.' : `Hold ${K('W')} to fly and steer with the mouse. ${K('shift')} boosts, ${K('space')} brakes.`;
     if (!tips.opened) {
-      if (near) return touch ? 'Tap the button to open the capsule.' : `Press ${K('E')} to open the capsule.`;
-      if (registry.entries.some((x) => x.status === 'revealed')) return 'There’s a capsule inside. Fly up to it.';
-      return touch ? 'Every glowing asteroid holds a project or a job. Pick one by its name and hold fire.' : 'Every glowing asteroid holds a project or a job. Pick one by its name and click to fire.';
+      if (near) return touch ? 'Tap to open it.' : `Press ${K('E')} to open the capsule.`;
+      if (registry.entries.some((x) => x.status === 'revealed')) return touch ? 'Now fly up to the capsule.' : 'There’s a capsule inside. Fly up to it.';
+      return touch ? 'Pick a glowing asteroid and hold fire.' : 'Every glowing asteroid holds a project or a job. Pick one by its name and click to fire.';
     }
-    return tips.map ? '' : touch ? 'Now pick any other one. The map shows where they all are.' : `Now pick any other one. ${K('M')} shows where they all are.`;
+    return tips.map ? '' : touch ? 'Pick another. The map shows them all.' : `Now pick any other one. ${K('M')} shows where they all are.`;
   }
 
+  const to = new THREE.Vector3(), ahead = () => rocks.specials.some((s) => s.alive && to.copy(s.pos).sub(ship.pos).length() < 115000 && to.angleTo(ship.fwd) < 0.55);
   const e = new THREE.Euler(0, 0, 0, 'YXZ'), jetQ = new THREE.Quaternion(), still = { held: new Set(), touch: { on: false }, x: 0, y: 0 };
   return {
     registry, map, ship,
@@ -124,6 +125,9 @@ export function createGame({ stage, projects, experiences, modal, blocked, canSt
       vis += ((active ? 1 : 0) - vis) * (1 - Math.exp(-dt * (active ? 2.2 : 5)));
       world.visible = vis > 0.01; shook *= Math.exp(-dt * 4);
       if (active) {
+        if (touch && (aloft += dt) > 4.5) input.used.add('fwd'); // it flies without being touched, so the first tip just has its moment
+        // phones: cruising along, easing off with a glowing asteroid ahead (time to aim and fire), nearly stopping by a capsule
+        input.cruise = !touch ? 0 : near && near.entry.status !== 'discovered' ? 0.1 : ahead() ? 0.2 : 0.6;
         ship.update(dt, input, -HORIZON);
         const hard = bump(ship, rocks); if (hard > 4000) { shook = Math.max(shook, Math.min(1.6, hard / 45000)); sound.bump(); }
         chase.update(dt, motion.calm); sound.engine(this.thrust / 1.8);

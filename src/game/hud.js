@@ -12,6 +12,7 @@ export function createHud({ input, touch, entries, on }) {
   const el = document.createElement('div');
   el.className = 'ghud'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = `
+    <button type="button" class="gh-exit" data-act="exit">✕ back to screens</button>
     <div class="gh-tags">${entries.map((e) => `<div class="gh-tag ${e.kind}" style="--k:${css(e.kind)}"><b>${esc(e.name)}</b><small><em></em> · ${esc(e.kind === 'project' ? 'project' : e.sub)}</small><i></i></div>`).join('')}</div>
     <div class="gh-aim"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20" /><path d="M32 4v12M32 48v12M4 32h12M48 32h12" /></svg><i></i></div>
     <div class="gh-top">
@@ -31,7 +32,7 @@ export function createHud({ input, touch, entries, on }) {
   const $ = (s) => el.querySelector(s);
   el.addEventListener('click', (e) => { const a = e.target.closest('[data-act]')?.dataset.act; if (a) { e.target.blur(); on[a](); } });
   const prompt = $('.gh-prompt'); prompt.addEventListener('click', () => on.use());
-  if (touch) { el.classList.add('touch'); input.bindStick($('.gh-stick'), $('.gh-stick i')); el.querySelectorAll('[data-hold]').forEach((b) => input.bindHold(b, b.dataset.hold)); }
+  if (touch) { el.classList.add('touch'); document.documentElement.classList.add('touch-fly'); input.bindStick($('.gh-stick'), $('.gh-stick i')); el.querySelectorAll('[data-hold]').forEach((b) => input.bindHold(b, b.dataset.hold)); }
 
   const back = document.createElement('button');
   back.type = 'button'; back.className = 'gh-return'; back.innerHTML = '<b>▶</b> <span>back to the cockpit</span>';
@@ -67,7 +68,7 @@ export function createHud({ input, touch, entries, on }) {
   function names(ship, camera, target) {
     const k = innerHeight / 2 / Math.tan(camera.fov * Math.PI / 360);
     if (n % 30 === 0) {
-      panels = [...el.querySelectorAll('.ghud-panel'), ...document.querySelectorAll('.mark, .links, .sections')].map((p) => p.getBoundingClientRect()).filter((b) => b.width).map((b) => [b.left - 6, b.top - 6, b.right + 6, b.bottom + 6]);
+      panels = [...el.querySelectorAll('.ghud-panel, .gh-exit, .gh-stick, .gh-pad button'), ...document.querySelectorAll('.mark, .links, .sections')].map((p) => p.getBoundingClientRect()).filter((b) => b.width).map((b) => [b.left - 6, b.top - 6, b.right + 6, b.bottom + 6]);
       top = innerWidth > 860 ? 112 : 70;
     }
     const taken = [...panels];
@@ -79,7 +80,7 @@ export function createHud({ input, touch, entries, on }) {
       v.applyMatrix4(camera.projectionMatrix);
       let x = (v.x + 1) / 2 * innerWidth; const cy = (1 - v.y) / 2 * innerHeight; let y = cy - size - 8; const on = depth > 8000 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.1;
       t.node.classList.toggle('on', on); if (!on) continue;
-      if (!t.w) { t.w = t.node.offsetWidth; t.h = t.node.offsetHeight; }
+      if (!t.w || n % 30 === 0) { t.w = t.node.offsetWidth; t.h = t.node.offsetHeight; }
       // keep the whole name on screen; if its place above the rock is taken by a panel, it goes on or below the rock instead
       x = Math.min(innerWidth - t.w / 2 - 10, Math.max(t.w / 2 + 10, x));
       const free = (b) => b >= top && !panels.some((p) => x - t.w / 2 < p[2] && x + t.w / 2 > p[0] && b - t.h < p[3] && b > p[1]);
@@ -92,17 +93,22 @@ export function createHud({ input, touch, entries, on }) {
     }
   }
   return {
-    show(v) { el.classList.toggle('on', v); el.setAttribute('aria-hidden', String(!v)); },
+    show(v) { if (!v) { prompt.classList.remove('on'); parts.hint.classList.remove('on'); } el.classList.toggle('on', v); el.setAttribute('aria-hidden', String(!v)); },
     canReturn(v) { back.classList.toggle('on', v); },
     set sound(v) { text(parts.sound, v ? 'sound on' : 'sound off'); parts.sound.setAttribute('aria-pressed', String(v)); },
     set found(v) { text(parts.found, String(v)); },
-    hint(s) { parts.hint.classList.toggle('on', !!s); if (s && parts.hint._s !== s) { parts.hint._s = s; parts.hintText.innerHTML = s; } },
+    hint(s) {
+      // on a phone there's no room to leave it up: each tip shows for a few seconds
+      if (s !== parts.hint._last) { parts.hint._last = s; parts.hint._at = performance.now(); }
+      if (touch && performance.now() - parts.hint._at > 5000) s = '';
+      parts.hint.classList.toggle('on', !!s); if (s && parts.hint._s !== s) { parts.hint._s = s; parts.hintText.innerHTML = s; }
+    },
     update({ ship, camera, rocks, specials, capsule, target }) {
       names(ship, camera, target);
       if (!touch) aim.style.transform = `translate(${input.px}px, ${input.py}px)`;
       aim.classList.toggle('hot', !!target); prompt.classList.toggle('on', !!capsule);
       if (capsule) text(parts.prompt, `${touch ? 'tap to open' : 'open'} ${capsule.entry.name}`);
-      if (n++ % 2 === 0) radar(ship, rocks, specials);
+      if (n++ % 2 === 0 && !touch) radar(ship, rocks, specials);
       if (n % 5) return;
       text(parts.speed, String(Math.round(Math.abs(ship.speed) / 1000)));
       parts.boost.style.transform = `scaleX(${ship.energy.toFixed(3)})`; parts.boostBox.classList.toggle('spent', ship.spent);

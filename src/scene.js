@@ -819,6 +819,38 @@ export function createScene({ faces, order, labels = [], reduceMotion, onPick, o
     }
   }
 
+  /* ---- camera shake: what a chase camera flying next to a jet feels.
+     Only the camera's aim is nudged, never its position, so a shake can't push it into the hull.
+     Smooth noise, not per-frame randomness (that reads as a glitch, not as air):
+       turbulence  slow sway, 0.3–1 Hz
+       buffet      fine airframe rumble, 11–17 Hz
+       gusts       a bump every few seconds: hits fast, settles over ~1 s */
+  const hash = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
+  const noise = (t, seed) => { // smooth value noise in -1..1
+    const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f);
+    return lerp(hash(i + seed * 57.3), hash(i + 1 + seed * 57.3), u) * 2 - 1;
+  };
+  const sway = (t, seed) => noise(t, seed) * 0.7 + noise(t * 2.3, seed + 9) * 0.3; // two octaves
+  const gust = { next: 3, at: -10, power: 0 };
+  let shakeAmt = 0;
+  function shake(t, dt) {
+    // how much: full outside, a little more while swooping, gentle at a screen (text must stay readable)
+    const want = flight ? 1.25 : ext ? 1 : 0.32;
+    shakeAmt += (want - shakeAmt) * (1 - Math.exp(-dt * 2.5));
+    const soft = reduceMotion ? 0.45 : 1; // reduced motion: calmer, never off
+    if (t > gust.next) { gust.at = t; gust.power = 0.5 + Math.random() * 0.9; gust.next = t + 3 + Math.random() * 5; }
+    const g = t - gust.at, env = g < 0 ? 0 : g < 0.12 ? g / 0.12 : Math.exp(-(g - 0.12) * 2.6);
+    const gAmt = env * gust.power;
+    const atScreen = !flight && !ext;
+    const rumble = reduceMotion || atScreen ? 0 : 0.045 * (1 + gAmt); // degrees
+    const a = shakeAmt * soft;
+    return {
+      yaw:   a * (0.30 * sway(t * 0.55, 1) + 0.55 * gAmt * noise(t * 3.1, 4)) + rumble * noise(t * 13, 7),
+      pitch: a * (0.26 * sway(t * 0.7, 2) + 0.65 * gAmt * noise(t * 3.7, 5)) + rumble * noise(t * 17, 8),
+      roll:  a * (0.40 * sway(t * 0.42, 3) + 0.45 * gAmt * noise(t * 2.6, 6)) + rumble * 0.6 * noise(t * 11, 9),
+    };
+  }
+
   /* ---- frame */
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tq = new THREE.Quaternion();
   let heading = 0, last = performance.now();
@@ -871,6 +903,8 @@ export function createScene({ faces, order, labels = [], reduceMotion, onPick, o
     camera.position.copy(view.pos).applyMatrix4(jet.matrixWorld);
     camera.up.copy(view.up).transformDirection(jet.matrixWorld);
     camera.lookAt(tmp2.copy(view.look).applyMatrix4(jet.matrixWorld));
+    const sh = shake(t, dt); // aim only: the camera stays where it is
+    camera.rotateY(sh.yaw * D2R); camera.rotateX(sh.pitch * D2R); camera.rotateZ(sh.roll * D2R);
     camera.updateMatrixWorld();
 
     // streaks

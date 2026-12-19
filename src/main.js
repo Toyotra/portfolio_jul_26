@@ -1,17 +1,11 @@
 import './style.css';
 import './cursor.js';
 import { createScene } from './scene.js';
-import face from './data/face.json';
-import projects from './data/projects.json';
-import experiences from './data/experiences.json';
-import awards from './data/awards.json';
-import cats from './data/cats.json';
-import music from './data/music.json';
-import home from './data/home.json';
-import sections from './data/sections.json';
-import CONTACT from './data/contact.json';
-import SKILLS from './data/skills.json';
-import STATS from './data/stats.json';
+// all site content comes from Supabase (falls back to src/data/*.json), see content.js
+import {
+  face, projects, experiences, awards, cats, music, home, sections,
+  contact as CONTACT, skills as SKILLS, stats as STATS,
+} from './content.js';
 import { skillIcon } from './skill-icons.js';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;

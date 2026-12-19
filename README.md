@@ -15,7 +15,8 @@ npm run build    # static output in dist/ — deploy anywhere (Vercel, Netlify, 
 ```
 
 ## Editing content
-All site text and data lives in `src/data/` (the dev server reloads on save):
+All content lives in **Supabase** and is edited in its dashboard (Table Editor). See [`backend/README.md`](backend/README.md).
+The files below are the fallback, used when Supabase isn't configured or can't be reached (refresh them with `python backend/seed.py backup`):
 
 | file | what's in it |
 | --- | --- |

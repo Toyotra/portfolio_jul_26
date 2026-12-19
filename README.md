@@ -17,7 +17,7 @@ The site is one machine: **JM-01 PERIHELION**, a starfighter in deep space. Six 
 
 New projects and jobs get an asteroid and a map marker automatically.
 
-**Flying:** W/S throttle, mouse (or A/D) steers and aims, click fires, shift boosts, space brakes, E opens a capsule, M map, Esc menu. Phones fly forward by themselves, with a stick to steer and buttons for the rest. A first visit hands over the controls after the title; links like `/#builds` go straight to that screen, `/#fly` straight to the cockpit, and nothing on the site requires playing.
+**Flying:** W/S throttle, mouse (or A/D) steers and aims, click fires, shift boosts, space brakes, E opens a capsule, M map, Esc menu. On phones and tablets flying is switched off for now and the jet section says “in progress on mobile devices”; the touch controls are still there behind `FLY_ON_MOBILE` in `src/main.js`. A first visit hands over the controls after the title; links like `/#builds` go straight to that screen, `/#fly` straight to the cockpit, and nothing on the site requires playing.
 
 Navigate by scrolling (read a face to its end, keep scrolling and the camera flies to the next one), the side list, ← → / ↑ ↓ / PgUp PgDn, keys 1–6, dragging the scene, swipes on mobile, `cd <face>` in the console, or links like `/#builds`.
 

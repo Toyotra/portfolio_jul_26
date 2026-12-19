@@ -14,6 +14,12 @@ let savedMotion = null;
 try { savedMotion = localStorage.getItem('perihelion.calm'); } catch { /* private window */ }
 let reduceMotion = savedMotion ? savedMotion === '1' : matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// flying isn't ready for phones and tablets yet: the jet section says so instead of offering the controls.
+// The touch controls are all still in src/game; set this to true to bring them back.
+const FLY_ON_MOBILE = false;
+const noFly = !FLY_ON_MOBILE && matchMedia('(pointer: coarse)').matches;
+const WIP = 'in progress on mobile devices';
+
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -128,7 +134,7 @@ $('#links').innerHTML = [
   CONTACT.email && `<a href="mailto:${esc(CONTACT.email)}">email</a>`,
   CONTACT.resume && '<a href="#resume" data-resume class="primary">résumé</a>',
 ].filter(Boolean).join('');
-$('#sections').innerHTML = '<button data-fly class="sec-fly"><i>▶</i><span>fly</span></button><button data-ext class="sec-ext"><i>00</i><span>the jet</span></button>' + ORDER.map((id, i) => `<button data-i="${i}"><i>${pad2(i + 1)}</i><span>${esc(LABEL[id])}</span></button>`).join('') + '<b class="sec-ind" aria-hidden="true"></b>';
+$('#sections').innerHTML = (noFly ? '' : '<button data-fly class="sec-fly"><i>▶</i><span>fly</span></button>') + '<button data-ext class="sec-ext"><i>00</i><span>the jet</span></button>' + ORDER.map((id, i) => `<button data-i="${i}"><i>${pad2(i + 1)}</i><span>${esc(LABEL[id])}</span></button>`).join('') + '<b class="sec-ind" aria-hidden="true"></b>';
 const secBtns = [...document.querySelectorAll('#sections [data-i]')];
 const extBtn = $('#sections [data-ext]');
 const flyBtn = $('#sections [data-fly]');
@@ -184,6 +190,7 @@ let extOn = false;
 /* the cockpit: flying is one more camera mode, next to the jet view and the screens */
 let exploring = false;
 function fly() {
+  if (noFly) { setExt(true); return; }
   if (exploring) return;
   if (extOn) setExtUI(false);
   exploring = true;
@@ -544,7 +551,7 @@ const COMMANDS = {
   },
   sudo: { run: (a) => ((a && /hire/.test(a)) ? COMMANDS.hire.run() : print('<span class="dim">[sudo] password for guest: ******** — </span>nice try. jad is already root.')) },
   music: { desc: 'favorite albums + the music vault', run: () => typeOut(['<span class="acc">// favorite albums</span>', ...ALBUMS.map((a) => `  ${esc(a.title.padEnd(32))}<span class="dim">${esc(a.artist)}</span>`), '<button class="link" data-vault>→ open the music vault</button>']) },
-  fly: { desc: 'take the controls', run: () => { print('<span class="dim">you have the stick</span>'); fly(); } },
+  fly: { desc: 'take the controls', run: () => { print(`<span class="dim">${noFly ? WIP : 'you have the stick'}</span>`); if (!noFly) fly(); } },
   map: { desc: 'star chart of every project + job', run: () => { input.blur(); game.openMap(); } },
   jet: { desc: 'step outside and look at the jet', run: () => { print('<span class="dim">screens off · camera going outside</span>'); setExt(true); } },
   hire: {
@@ -705,7 +712,7 @@ const game = createGame({
   },
 });
 scene.setPilot(game);
-$('#ext-fly').addEventListener('click', fly);
+if (noFly) { const p = document.createElement('p'); p.className = 'ext-wip'; p.textContent = WIP; $('#ext-fly').replaceWith(p); } else $('#ext-fly').addEventListener('click', fly);
 const linked = ORDER.includes(location.hash.slice(1)), asked = location.hash;
 const start = linked ? location.hash.slice(1) : 'home';
 cur = -1;

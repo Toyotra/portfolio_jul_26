@@ -30,6 +30,8 @@
 .exploring .cue { visibility: hidden; } .exploring:not(.popup) :is(.cur-dot, .cur-ring) { display: none; } .exploring .css3d { cursor: none; }
 .sections .sec-fly, .sections .sec-fly i { color: var(--acc); } .sections .sec-fly.on, .sections .sec-fly.on i { color: var(--space); }
 .ext-ctl .ext-fly { padding: 9px 16px; background: var(--orange); color: #1a0a00; font-weight: 700; box-shadow: 0 0 0 2px #03030c, 0 0 0 3.5px #ffe0c4, 0 2.5px 0 3.5px var(--rim-lo); } .ext-ctl .ext-fly:hover, .ext-ctl .ext-fly:focus-visible { background: #ffc08f; }
+/* the jet section on a phone, where the “take the controls” button would be */
+.ext-ctl .ext-wip { order: -1; flex-basis: 100%; margin: 0 0 2px; color: var(--orange); font-weight: 700; font-size: 11px; text-shadow: 0 0 4px #03030c, 0 0 10px #03030c; }
 /* phones and tablets: one slim strip on top, a thumb on each side, nothing else */
 .gh-touch, .gh-exit { display: none; }
 .ghud.touch { --pad: calc(18px + env(safe-area-inset-bottom, 0px)); --l: calc(16px + env(safe-area-inset-left, 0px)); --r: calc(16px + env(safe-area-inset-right, 0px)); -webkit-touch-callout: none; touch-action: none; }

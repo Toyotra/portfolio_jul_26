@@ -4,16 +4,10 @@ Move the site's content into Supabase (once), and back it up (whenever).
 After the first import, edit everything in the Supabase dashboard
 (Table Editor + Storage). This script is just for moving data around.
 
-    python backend/seed.py             # first-time setup: images + import + sync + covers
+    python backend/seed.py             # first-time setup: images + import
     python backend/seed.py images      # upload public/img/ to Storage → media
     python backend/seed.py import      # src/data/*.json → the tables
-    python backend/seed.py sync        # songs/ folder → the site: adds new mp3s, hides removed ones
-    python backend/seed.py watch       # keep running and sync whenever songs/ changes (Ctrl+C stops)
-    python backend/seed.py covers      # find album art for songs that have none
     python backend/seed.py backup      # the tables → src/data/*.json
-
-sync options: --dry-run (only show what would change), --yes (allow hiding most of the songs at once).
-Details on how sync names songs: backend/song_sync.py
 
 `import` refuses to run if the tables already have data, so it can't wipe
 edits you made in the dashboard. Add --force to wipe and re-import anyway.
@@ -25,14 +19,10 @@ import json
 import mimetypes
 import os
 import sys
-import urllib.parse
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent  # the project folder
 DATA_DIR = ROOT / "src" / "data"               # the site's JSON files
-SONGS_DIR = ROOT / "songs"                     # your mp3s
-SONGS_LIST = ROOT / "backend" / "songs.json"   # optional: fix a song's name before it's synced
 IMG_DIR = ROOT / "public" / "img"              # the site's images
 
 # Tables with many rows (wiped by `import --force`), and one-row settings tables.
@@ -185,64 +175,6 @@ def push_import(url, db, force: bool) -> None:
     print("import: done")
 
 
-# ----------------------------------------------------------------- songs
-# (the logic lives in song_sync.py; these hand it this script's Supabase helpers)
-def run_sync(url, db, **opts) -> bool:
-    import song_sync
-    return song_sync.sync(url, db, upload, bucket_files, push_covers, SONGS_DIR, SONGS_LIST, **opts)
-
-
-def run_watch(url, db) -> None:
-    import song_sync
-    song_sync.watch(lambda **o: run_sync(url, db, **o), SONGS_DIR)
-
-
-# ---------------------------------------------------------------- covers
-def _alnum(text: str) -> str:
-    return "".join(c for c in text.lower() if c.isalnum())
-
-
-def find_cover(artist: str, title: str):
-    """Look the song up in Apple's public iTunes catalog, then Deezer's (free, no account).
-    Only the artist + title are sent. Returns (album name, 600px art URL) or None."""
-    for term in (f"{artist} {title}", title):  # second try: title only, then filter by artist
-        query = urllib.parse.urlencode({"term": term, "entity": "song", "limit": 50})
-        req = urllib.request.Request(f"https://itunes.apple.com/search?{query}", headers={"User-Agent": "portfolio-cover-fetch/1.0"})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            results = json.load(r)["results"]
-        for hit in results:
-            if _alnum(artist) in _alnum(hit.get("artistName", "")) and _alnum(title) in _alnum(hit.get("trackName", "")) and hit.get("artworkUrl100"):
-                return hit.get("collectionName", ""), hit["artworkUrl100"].replace("100x100bb", "600x600bb")
-    # backup: Deezer's public catalog (also free, no account), which has some songs Apple doesn't
-    query = urllib.parse.urlencode({"q": f"{artist} {title}"})
-    req = urllib.request.Request(f"https://api.deezer.com/search?{query}", headers={"User-Agent": "portfolio-cover-fetch/1.0"})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        results = json.load(r).get("data", [])
-    for hit in results:
-        if _alnum(artist) in _alnum(hit["artist"]["name"]) and _alnum(title) in _alnum(hit["title"]) and hit["album"].get("cover_xl"):
-            return hit["album"]["title"], hit["album"]["cover_xl"]
-    return None
-
-
-def push_covers(url, db, force: bool) -> None:
-    songs = db.table("songs").select("id, slug, title, artist, cover").order("sort_order").execute().data
-    todo = [s for s in songs if force or not s["cover"]]
-    print(f"covers: looking up {len(todo)} of {len(songs)} songs")
-    for s in todo:
-        found = find_cover(s["artist"], s["title"])
-        if not found:
-            print(f"  ✗ no match: {s['artist']} - {s['title']} (upload one to Storage → media and paste its URL in the cover cell)")
-            continue
-        album, art = found
-        with urllib.request.urlopen(art, timeout=30) as r:
-            data = r.read()
-        path = f"covers/{s['slug']}.jpg"
-        db.storage.from_("media").upload(path, data, {"content-type": "image/jpeg", "upsert": "true", "cache-control": "31536000"})
-        db.table("songs").update({"cover": f"{url}/storage/v1/object/public/media/{path}", "album": album}).eq("id", s["id"]).execute()
-        print(f"  ✓ {s['artist']} - {s['title']}  →  {album}")
-    print("covers: done")
-
-
 # ---------------------------------------------------------------- backup
 def pull_backup(url, db) -> None:
     """Save what's live in the database into src/data/*.json. The site uses
@@ -250,7 +182,6 @@ def pull_backup(url, db) -> None:
     this now and then keeps the fallback current. They're in git too, so
     every backup is a snapshot you can go back to."""
     site = db.rpc("get_site").execute().data
-    site.pop("songs", None)  # songs only live in Supabase
     for key, value in site.items():
         out = DATA_DIR / f"{key}.json"
         out.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -261,30 +192,20 @@ def pull_backup(url, db) -> None:
 # ------------------------------------------------------------------ main
 if __name__ == "__main__":
     args = sys.argv[1:]
-    flags = {a for a in args if a.startswith("--")}
-    force, dry_run, yes = "--force" in flags, "--dry-run" in flags, "--yes" in flags
-    wanted = [a for a in args if not a.startswith("--")] or ["images", "import", "sync", "covers"]
-    wanted = ["sync" if a == "songs" else a for a in wanted]  # old name still works
-    jobs = ["images", "import", "sync", "covers", "backup", "watch"]
+    force = "--force" in args
+    wanted = [a for a in args if a != "--force"] or ["images", "import"]
+    jobs = ["images", "import", "backup"]
     for name in wanted:
         if name not in jobs:
             sys.exit(f"unknown job '{name}'. pick from: {', '.join(jobs)}")
-    for flag in flags - {"--force", "--dry-run", "--yes"}:
-        sys.exit(f"unknown option '{flag}'. options: --force, --dry-run, --yes")
 
     url, db = connect()
-    for name in jobs:  # fixed order: images before import, so URLs point at Storage; watch last (it never ends)
+    for name in jobs:  # fixed order: images before import, so URLs point at Storage
         if name not in wanted:
             continue
         if name == "images":
             push_images(url, db)
         elif name == "import":
             push_import(url, db, force)
-        elif name == "sync":
-            run_sync(url, db, dry_run=dry_run, yes=yes)
-        elif name == "covers":
-            push_covers(url, db, force)
         elif name == "backup":
             pull_backup(url, db)
-        elif name == "watch":
-            run_watch(url, db)

@@ -41,30 +41,6 @@
         </div>
         <span class="ext-hint">drag to orbit · ← → angles · esc to go back</span>
       </div>
-      <!-- now spinning card (src/player.js). Hidden when there are no songs -->
-      <div class="deck" id="deck" hidden>
-        <div class="np-glow" aria-hidden="true"></div>
-        <button class="dk-art" data-vault type="button" aria-label="Open the playlist">
-          <span class="art"><img alt="" /></span>
-          <span class="eq dk-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-        </button>
-        <div class="dk-meta">
-          <span class="np-state"></span>
-          <button class="dk-info" data-vault type="button" aria-label="Open the playlist">
-            <span class="np-title"></span><span class="np-artist"></span>
-          </button>
-        </div>
-        <div class="dk-ctl">
-          <button data-p="prev" class="ic ic-prev" type="button" aria-label="Previous song"></button>
-          <button data-p="toggle" class="ic ic-play" type="button" aria-label="Play"></button>
-          <button data-p="next" class="ic ic-next" type="button" aria-label="Next song"></button>
-        </div>
-        <div class="seek dk-seek">
-          <span class="seek-cur">0:00</span>
-          <div class="seek-bar" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
-          <span class="seek-dur">0:00</span>
-        </div>
-      </div>
       <footer class="hud-bot">
         <div class="cue" id="cue" aria-hidden="true"><span class="cue-k"></span><span class="cue-bar"><i></i></span><span class="cue-next"></span></div>
       </footer>
@@ -180,30 +156,6 @@
         <button class="close" id="v-close" aria-label="Close">esc ✕</button>
         <div class="vault-main">
           <p class="d-tag">music vault</p>
-          <section class="playlist" aria-label="Playlist">
-            <div class="pl-now" id="pl-now" hidden>
-              <div class="np-glow" aria-hidden="true"></div>
-              <span class="art pl-art"><img alt="" /></span>
-              <div class="pl-info">
-                <span class="np-state"></span>
-                <h3 class="np-title"></h3>
-                <span class="np-artist"></span>
-                <div class="pl-ctl">
-                  <button data-p="prev" class="ic ic-prev" type="button" aria-label="Previous song"></button>
-                  <button data-p="toggle" class="ic ic-play" type="button" aria-label="Play"></button>
-                  <button data-p="next" class="ic ic-next" type="button" aria-label="Next song"></button>
-                  <label class="vol"><span>vol</span><input id="vol" type="range" min="0" max="1" step="0.01" aria-label="Volume" /></label>
-                </div>
-                <div class="eq pl-eq" aria-hidden="true"></div>
-                <div class="seek">
-                  <span class="seek-cur">0:00</span>
-                  <div class="seek-bar" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
-                  <span class="seek-dur">0:00</span>
-                </div>
-              </div>
-            </div>
-            <ol class="tracklist" id="tracklist"></ol>
-          </section>
           <h3 id="v-title">Favorite albums</h3>
           <div class="vault-grid" id="vault-grid"></div>
         </div>

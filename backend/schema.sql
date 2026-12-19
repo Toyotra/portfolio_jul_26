@@ -100,22 +100,6 @@ create table if not exists public.cat_photos (
 );
 comment on table public.cat_photos is 'Photos the "cat" console command picks from.';
 
-create table if not exists public.songs (
-  id         bigint generated always as identity primary key,
-  sort_order int     not null default 0,
-  published  boolean not null default true,
-  slug       text    not null unique,
-  title      text    not null,
-  artist     text    not null,
-  file_path  text    not null
-);
--- added later: album art + album name (filled in by `python backend/seed.py covers`)
-alter table public.songs add column if not exists album text not null default '';
-alter table public.songs add column if not exists cover text not null default '';
-comment on table  public.songs is 'Songs. Upload the mp3 to Storage → songs, then add a row here.';
-comment on column public.songs.cover is 'Album art URL. Leave empty and run seed.py covers to find it, or upload your own to Storage → media and paste the URL.';
-comment on column public.songs.file_path is 'The file name inside the songs bucket, e.g. periphery-scarlet.mp3';
-
 -- One row per screen. Don't add or rename ids: the site has exactly these six.
 create table if not exists public.sections (
   id         text primary key check (id in ('home', 'work', 'builds', 'honors', 'stack', 'contact')),
@@ -188,7 +172,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['projects', 'experiences', 'awards', 'stats', 'skill_groups', 'albums',
-                           'cat_photos', 'songs', 'sections', 'home', 'contact', 'music_links', 'ascii_face']
+                           'cat_photos', 'sections', 'home', 'contact', 'music_links', 'ascii_face']
   loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists "public read" on public.%I', t);
@@ -204,8 +188,9 @@ grant select on all tables in schema public to anon, authenticated;
 grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
--- The old one-blob table from the first version, if you created it.
+-- Tables from earlier versions, if you created them.
 drop table if exists public.site_content;
+drop table if exists public.songs;
 
 
 -- ---------------------------------------------------------------------
@@ -214,7 +199,7 @@ drop table if exists public.site_content;
 -- Upload in Dashboard → Storage (or with seed.py).
 -- ---------------------------------------------------------------------
 insert into storage.buckets (id, name, public)
-values ('songs', 'songs', true), ('media', 'media', true)
+values ('media', 'media', true)
 on conflict (id) do update set public = excluded.public;
 
 
@@ -291,11 +276,7 @@ as $$
       select json_build_object('email', email, 'linkedin', linkedin, 'github', github, 'devpost', devpost, 'resume', resume)
       from public.contact),
 
-    'face', (select json_build_object('rows', rows) from public.ascii_face),
-
-    'songs', coalesce((
-      select json_agg(json_build_object('slug', slug, 'title', title, 'artist', artist, 'album', album, 'cover', cover, 'file_path', file_path) order by sort_order, id)
-      from public.songs where published), '[]')
+    'face', (select json_build_object('rows', rows) from public.ascii_face)
   );
 $$;
 

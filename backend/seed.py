@@ -4,12 +4,16 @@ Move the site's content into Supabase (once), and back it up (whenever).
 After the first import, edit everything in the Supabase dashboard
 (Table Editor + Storage). This script is just for moving data around.
 
-    python backend/seed.py             # first-time setup: images + import + songs
+    python backend/seed.py             # first-time setup: images + import + sync + covers
     python backend/seed.py images      # upload public/img/ to Storage → media
     python backend/seed.py import      # src/data/*.json → the tables
-    python backend/seed.py songs       # upload songs/ (only ones not uploaded yet)
+    python backend/seed.py sync        # songs/ folder → the site: adds new mp3s, hides removed ones
+    python backend/seed.py watch       # keep running and sync whenever songs/ changes (Ctrl+C stops)
     python backend/seed.py covers      # find album art for songs that have none
     python backend/seed.py backup      # the tables → src/data/*.json
+
+sync options: --dry-run (only show what would change), --yes (allow hiding most of the songs at once).
+Details on how sync names songs: backend/song_sync.py
 
 `import` refuses to run if the tables already have data, so it can't wipe
 edits you made in the dashboard. Add --force to wipe and re-import anyway.
@@ -28,7 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent  # the project folder
 DATA_DIR = ROOT / "src" / "data"               # the site's JSON files
 SONGS_DIR = ROOT / "songs"                     # your mp3s
-SONGS_LIST = ROOT / "backend" / "songs.json"   # info about each mp3
+SONGS_LIST = ROOT / "backend" / "songs.json"   # optional: fix a song's name before it's synced
 IMG_DIR = ROOT / "public" / "img"              # the site's images
 
 # Tables with many rows (wiped by `import --force`), and one-row settings tables.
@@ -182,29 +186,15 @@ def push_import(url, db, force: bool) -> None:
 
 
 # ----------------------------------------------------------------- songs
-def push_songs(url, db) -> None:
-    songs = json.loads(SONGS_LIST.read_text(encoding="utf-8"))["songs"]
-    have_files = bucket_files(db, "songs")
-    have_rows = {r["slug"] for r in db.table("songs").select("slug").execute().data}
-    added = 0
-    for i, s in enumerate(songs):
-        src = SONGS_DIR / s["file"]
-        path = f"{s['slug']}{src.suffix.lower()}"  # "periphery-scarlet.mp3"
-        if path in have_files and s["slug"] in have_rows:
-            continue  # already there: leave it (and any dashboard edits) alone
-        if not src.exists():
-            print(f"  ✗ missing file, skipped: {src.name}")
-            continue
-        if path not in have_files:
-            upload(db, "songs", path, src)
-        if s["slug"] not in have_rows:
-            db.table("songs").insert({
-                "slug": s["slug"], "title": s["title"], "artist": s["artist"], "file_path": path,
-                "sort_order": (i + 1) * 10, "published": s.get("published", True),
-            }).execute()
-        added += 1
-        print(f"  ✓ {s['artist']} - {s['title']}")
-    print(f"songs: added {added}, {len(songs) - added} already there or skipped")
+# (the logic lives in song_sync.py; these hand it this script's Supabase helpers)
+def run_sync(url, db, **opts) -> bool:
+    import song_sync
+    return song_sync.sync(url, db, upload, bucket_files, push_covers, SONGS_DIR, SONGS_LIST, **opts)
+
+
+def run_watch(url, db) -> None:
+    import song_sync
+    song_sync.watch(lambda **o: run_sync(url, db, **o), SONGS_DIR)
 
 
 # ---------------------------------------------------------------- covers
@@ -271,24 +261,30 @@ def pull_backup(url, db) -> None:
 # ------------------------------------------------------------------ main
 if __name__ == "__main__":
     args = sys.argv[1:]
-    force = "--force" in args
-    wanted = [a for a in args if a != "--force"] or ["images", "import", "songs", "covers"]
-    jobs = ["images", "import", "songs", "covers", "backup"]
+    flags = {a for a in args if a.startswith("--")}
+    force, dry_run, yes = "--force" in flags, "--dry-run" in flags, "--yes" in flags
+    wanted = [a for a in args if not a.startswith("--")] or ["images", "import", "sync", "covers"]
+    wanted = ["sync" if a == "songs" else a for a in wanted]  # old name still works
+    jobs = ["images", "import", "sync", "covers", "backup", "watch"]
     for name in wanted:
         if name not in jobs:
             sys.exit(f"unknown job '{name}'. pick from: {', '.join(jobs)}")
+    for flag in flags - {"--force", "--dry-run", "--yes"}:
+        sys.exit(f"unknown option '{flag}'. options: --force, --dry-run, --yes")
 
     url, db = connect()
-    for name in jobs:  # fixed order: images before import, so URLs point at Storage
+    for name in jobs:  # fixed order: images before import, so URLs point at Storage; watch last (it never ends)
         if name not in wanted:
             continue
         if name == "images":
             push_images(url, db)
         elif name == "import":
             push_import(url, db, force)
-        elif name == "songs":
-            push_songs(url, db)
+        elif name == "sync":
+            run_sync(url, db, dry_run=dry_run, yes=yes)
         elif name == "covers":
             push_covers(url, db, force)
         elif name == "backup":
             pull_backup(url, db)
+        elif name == "watch":
+            run_watch(url, db)

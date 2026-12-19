@@ -48,7 +48,7 @@ All of the site's content lives in Supabase: projects, experiences, awards, skil
 | red / grey highlight in home + sections text | `*word*` = red, `_word_` = grey |
 | hide a contact link | empty its cell in `contact` |
 | add an image | **Storage → media** → upload → click the file → **Copy URL** → paste into the cell (e.g. a project's `thumbnail`) |
-| add a song | **Storage → songs** → upload the mp3 → in the `songs` table add a row with `file_path` = the exact file name, then run `python backend/seed.py covers` for its album art (or paste your own image URL into `cover`) |
+| add / remove songs | drop mp3s into `songs/` (or delete them) → `python backend/seed.py sync`, or leave `python backend/seed.py watch` running and it happens by itself. See **Songs** below |
 
 Every table and most columns have a short description in the editor (hover the column header).
 **Don't change** the `id`s in `sections` (home, work, builds, honors, stack, contact); the site needs exactly those. `experiences.category` must be `work`, `volunteer` or `fellowships`.
@@ -62,10 +62,22 @@ You only need it for moving data around, never for normal edits:
 | `python backend/seed.py` | first-time setup: images + import + songs |
 | `python backend/seed.py backup` | saves what's live into `src/data/*.json`. Do this now and then, so the fallback is current and git has a snapshot |
 | `python backend/seed.py covers` | finds album art (Apple's catalog, then Deezer's) for songs with an empty `cover`, uploads it to Storage → media, and fills in `cover` + `album`. `--force` redoes all of them |
-| `python backend/seed.py songs` | uploads songs listed in `backend/songs.json` that aren't uploaded yet (handy for many at once) |
+| `python backend/seed.py sync` | makes the site's songs match the `songs/` folder (see **Songs** below). `--dry-run` shows what would change |
+| `python backend/seed.py watch` | keeps running and syncs every time the folder changes. Ctrl+C stops it |
 | `python backend/seed.py import --force` | **wipes the tables** and reloads them from `src/data/*.json`. Without `--force` it refuses if there's data, so it can't eat your edits |
 
 The **secret key** in `.env` can do anything to your database. Keep it out of git (`.env` is already gitignored) and out of the frontend. If it ever leaks, rotate it in Project Settings → API Keys.
+
+## Songs
+
+The `songs/` folder decides which songs are on the site.
+
+- **Add:** drop an mp3 in. Sync reads the artist and title from the file name (`Artist - Title (Official Video) [id].mp3` → *Artist*, *Title*). If there's no artist in the name, it asks YouTube which channel posted the video (from the `[id]`), then Apple's catalog as a last resort, flagged "check it". It uploads the file, adds it to the end of the playlist, and fetches the album art.
+- **Remove:** delete the mp3. Its song is **hidden** (`published` unticked), not deleted, so a mistake is easy to undo: put the file back and it reappears. To delete one for good, delete its row in Table Editor → songs and its file in Storage → songs.
+- **Safety:** if the folder is empty or a sync would hide more than half the songs, it stops and asks you to rerun with `--yes`.
+- **Edits stick:** songs already on the site aren't touched, so renaming or reordering in the dashboard is safe.
+- **Wrong name?** Fix it in the dashboard after syncing, or before syncing add the file to `backend/songs.json` with the right `artist` / `title`.
+- **watch** waits until files stop changing (and ignores `.part` / `.crdownload` downloads in progress), so it never uploads half a song.
 
 ## Free-tier limits
 1 GB storage (songs are ~73 MB) and **5 GB/month of downloads**. A song is ~7–8 MB, so that's roughly 650 full plays a month before you hit the limit, with images on top. Fine for a portfolio, but don't autoplay songs.

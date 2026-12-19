@@ -641,7 +641,9 @@ export function createScene({ faces, order, labels = [], reduceMotion, onPick, o
   });
 
   /* ---- post: bloom makes the engines, lights and edges glow */
-  const composer = new EffectComposer(gl);
+  // the renderer's own antialias doesn't apply once a composer draws into its own buffers,
+  // so give those buffers 4x MSAA (phones too: it's cheap on their tiled GPUs)
+  const composer = new EffectComposer(gl, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
   composer.addPass(new RenderPass(scene, camera));
   // one NaN/Inf pixel (a degenerate normal on some GPU) would be smeared over the whole frame by the bloom blur: scrub them first
   composer.addPass(new ShaderPass({
@@ -668,6 +670,18 @@ export function createScene({ faces, order, labels = [], reduceMotion, onPick, o
     // aim a little below the jet so it rides in the upper part of the frame, clear of the title card
     return { pos: C0.clone().addScaledVector(d, dist), look: C0.clone().addScaledVector(up, -dist * 0.1), up };
   }
+  // turn the camera's `up` toward `to` by fraction f as a ROLL about the viewing direction `fwd`.
+  // (blending the two vectors in a straight line breaks when they point opposite ways: it passes
+  // through zero, and the camera could lock upside down. A roll angle always finishes the turn.)
+  const ra_ = new THREE.Vector3(), rb_ = new THREE.Vector3(), rc_ = new THREE.Vector3();
+  function roll(up, to, fwd, f) {
+    ra_.copy(up).projectOnPlane(fwd); rb_.copy(to).projectOnPlane(fwd);
+    if (ra_.lengthSq() < 1e-8 || rb_.lengthSq() < 1e-8) return up.lerp(to, f).normalize(); // looking straight along up: rare
+    ra_.normalize(); rb_.normalize();
+    const ang = Math.atan2(rc_.crossVectors(ra_, rb_).dot(fwd), ra_.dot(rb_)); // signed, -π..π (exactly π still turns)
+    return up.copy(ra_).applyAxisAngle(fwd, ang * f);
+  }
+
   // swing around the jet instead of through it: interpolate direction + radius about C0, bulging outward mid-flight
   function path(a, b, e, bump) {
     const ra = a.pos.clone().sub(C0), rb = b.pos.clone().sub(C0);
@@ -676,9 +690,8 @@ export function createScene({ faces, order, labels = [], reduceMotion, onPick, o
     const lift = Math.sin(Math.PI * e);
     const pos = C0.clone().addScaledVector(dir, lerp(ra.length(), rb.length(), e) + bump * lift);
     const look = a.look.clone().lerp(b.look, e).lerp(C0, 0.45 * lift);
-    const up = a.up.clone().lerp(b.up, e);
-    if (up.lengthSq() < 1e-4) up.set(0, 1, 0);
-    return { pos, look, up: up.normalize() };
+    const up = roll(a.up.clone(), b.up, look.clone().sub(pos).normalize(), e);
+    return { pos, look, up };
   }
 
   function powerOn(i) {
@@ -888,7 +901,8 @@ export function createScene({ faces, order, labels = [], reduceMotion, onPick, o
       if (leanTo >= 0 && leanTo !== cur && leanAmt > 0) target = path(target, rest(leanTo), leanAmt * 0.1, 2500);
     }
     const k = flight ? 1 - Math.exp(-dt * 14) : 1 - Math.exp(-dt * 7);
-    cam.pos.lerp(target.pos, k); cam.look.lerp(target.look, k); cam.up.lerp(target.up, k).normalize();
+    cam.pos.lerp(target.pos, k); cam.look.lerp(target.look, k);
+    roll(cam.up, target.up, tmp.copy(cam.look).sub(cam.pos).normalize(), k);
 
     // what you actually see: plus drag-orbit, mouse parallax and a slow drift
     const f = 1 - Math.exp(-dt * 4); smx += (mx - smx) * f; smy += (my - smy) * f;

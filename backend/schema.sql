@@ -109,7 +109,11 @@ create table if not exists public.songs (
   artist     text    not null,
   file_path  text    not null
 );
+-- added later: album art + album name (filled in by `python backend/seed.py covers`)
+alter table public.songs add column if not exists album text not null default '';
+alter table public.songs add column if not exists cover text not null default '';
 comment on table  public.songs is 'Songs. Upload the mp3 to Storage → songs, then add a row here.';
+comment on column public.songs.cover is 'Album art URL. Leave empty and run seed.py covers to find it, or upload your own to Storage → media and paste the URL.';
 comment on column public.songs.file_path is 'The file name inside the songs bucket, e.g. periphery-scarlet.mp3';
 
 -- One row per screen. Don't add or rename ids: the site has exactly these six.
@@ -290,7 +294,7 @@ as $$
     'face', (select json_build_object('rows', rows) from public.ascii_face),
 
     'songs', coalesce((
-      select json_agg(json_build_object('slug', slug, 'title', title, 'artist', artist, 'file_path', file_path) order by sort_order, id)
+      select json_agg(json_build_object('slug', slug, 'title', title, 'artist', artist, 'album', album, 'cover', cover, 'file_path', file_path) order by sort_order, id)
       from public.songs where published), '[]')
   );
 $$;

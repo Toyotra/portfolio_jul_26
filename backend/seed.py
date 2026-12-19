@@ -8,6 +8,7 @@ After the first import, edit everything in the Supabase dashboard
     python backend/seed.py images      # upload public/img/ to Storage → media
     python backend/seed.py import      # src/data/*.json → the tables
     python backend/seed.py songs       # upload songs/ (only ones not uploaded yet)
+    python backend/seed.py covers      # find album art for songs that have none
     python backend/seed.py backup      # the tables → src/data/*.json
 
 `import` refuses to run if the tables already have data, so it can't wipe
@@ -20,6 +21,8 @@ import json
 import mimetypes
 import os
 import sys
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent  # the project folder
@@ -204,6 +207,52 @@ def push_songs(url, db) -> None:
     print(f"songs: added {added}, {len(songs) - added} already there or skipped")
 
 
+# ---------------------------------------------------------------- covers
+def _alnum(text: str) -> str:
+    return "".join(c for c in text.lower() if c.isalnum())
+
+
+def find_cover(artist: str, title: str):
+    """Look the song up in Apple's public iTunes catalog, then Deezer's (free, no account).
+    Only the artist + title are sent. Returns (album name, 600px art URL) or None."""
+    for term in (f"{artist} {title}", title):  # second try: title only, then filter by artist
+        query = urllib.parse.urlencode({"term": term, "entity": "song", "limit": 50})
+        req = urllib.request.Request(f"https://itunes.apple.com/search?{query}", headers={"User-Agent": "portfolio-cover-fetch/1.0"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            results = json.load(r)["results"]
+        for hit in results:
+            if _alnum(artist) in _alnum(hit.get("artistName", "")) and _alnum(title) in _alnum(hit.get("trackName", "")) and hit.get("artworkUrl100"):
+                return hit.get("collectionName", ""), hit["artworkUrl100"].replace("100x100bb", "600x600bb")
+    # backup: Deezer's public catalog (also free, no account), which has some songs Apple doesn't
+    query = urllib.parse.urlencode({"q": f"{artist} {title}"})
+    req = urllib.request.Request(f"https://api.deezer.com/search?{query}", headers={"User-Agent": "portfolio-cover-fetch/1.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        results = json.load(r).get("data", [])
+    for hit in results:
+        if _alnum(artist) in _alnum(hit["artist"]["name"]) and _alnum(title) in _alnum(hit["title"]) and hit["album"].get("cover_xl"):
+            return hit["album"]["title"], hit["album"]["cover_xl"]
+    return None
+
+
+def push_covers(url, db, force: bool) -> None:
+    songs = db.table("songs").select("id, slug, title, artist, cover").order("sort_order").execute().data
+    todo = [s for s in songs if force or not s["cover"]]
+    print(f"covers: looking up {len(todo)} of {len(songs)} songs")
+    for s in todo:
+        found = find_cover(s["artist"], s["title"])
+        if not found:
+            print(f"  ✗ no match: {s['artist']} - {s['title']} (upload one to Storage → media and paste its URL in the cover cell)")
+            continue
+        album, art = found
+        with urllib.request.urlopen(art, timeout=30) as r:
+            data = r.read()
+        path = f"covers/{s['slug']}.jpg"
+        db.storage.from_("media").upload(path, data, {"content-type": "image/jpeg", "upsert": "true", "cache-control": "31536000"})
+        db.table("songs").update({"cover": f"{url}/storage/v1/object/public/media/{path}", "album": album}).eq("id", s["id"]).execute()
+        print(f"  ✓ {s['artist']} - {s['title']}  →  {album}")
+    print("covers: done")
+
+
 # ---------------------------------------------------------------- backup
 def pull_backup(url, db) -> None:
     """Save what's live in the database into src/data/*.json. The site uses
@@ -223,8 +272,8 @@ def pull_backup(url, db) -> None:
 if __name__ == "__main__":
     args = sys.argv[1:]
     force = "--force" in args
-    wanted = [a for a in args if a != "--force"] or ["images", "import", "songs"]
-    jobs = ["images", "import", "songs", "backup"]
+    wanted = [a for a in args if a != "--force"] or ["images", "import", "songs", "covers"]
+    jobs = ["images", "import", "songs", "covers", "backup"]
     for name in wanted:
         if name not in jobs:
             sys.exit(f"unknown job '{name}'. pick from: {', '.join(jobs)}")
@@ -239,5 +288,7 @@ if __name__ == "__main__":
             push_import(url, db, force)
         elif name == "songs":
             push_songs(url, db)
+        elif name == "covers":
+            push_covers(url, db, force)
         elif name == "backup":
             pull_backup(url, db)

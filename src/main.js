@@ -4,8 +4,9 @@ import { createScene } from './scene.js';
 // all site content comes from Supabase (falls back to src/data/*.json), see content.js
 import {
   face, projects, experiences, awards, cats, music, home, sections,
-  contact as CONTACT, skills as SKILLS, stats as STATS,
+  contact as CONTACT, skills as SKILLS, stats as STATS, songs,
 } from './content.js';
+import { createPlayer } from './player.js';
 import { skillIcon } from './skill-icons.js';
 
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -277,7 +278,7 @@ addEventListener('wheel', (e) => {
 let tx = 0, ty = 0, tAxis = null, tArmed = false, tLast = 0, tT = 0, tV = 0, coast = 0;
 addEventListener('touchstart', (e) => {
   cancelAnimationFrame(coast);
-  if (modalOpen() || extOn || e.touches.length > 1) { tAxis = 'none'; return; } // outside, scene.js orbits on drag
+  if (modalOpen() || extOn || e.touches.length > 1 || e.target.closest?.('.deck')) { tAxis = 'none'; return; } // outside, scene.js orbits on drag
   tx = e.touches[0].clientX; ty = tLast = e.touches[0].clientY; tT = performance.now(); tV = 0; tAxis = null; acc = 0;
 }, { passive: true });
 addEventListener('touchmove', (e) => {
@@ -444,6 +445,18 @@ const findProject = (arg) => {
 };
 const faceLink = (id, text) => `<button class="link" data-go="${id}">${text}</button>`;
 const ALBUMS = music.albums || [];
+const PLAYER = createPlayer(songs);
+// find a song by its number (1-based) or part of its title / artist
+const findSong = (arg) => {
+  const n = parseInt(arg, 10);
+  if (!Number.isNaN(n)) return songs[n - 1] ? n - 1 : -1;
+  const a = arg.toLowerCase();
+  return songs.findIndex((s) => s.title.toLowerCase().includes(a) || s.artist.toLowerCase().includes(a));
+};
+const nowPlaying = () => {
+  const s = songs[PLAYER.index];
+  return s ? `<span class="acc">♪ now playing</span> ${esc(s.title)} <span class="dim">· ${esc(s.artist)}</span>` : '';
+};
 const COMMANDS = {
   help: {
     desc: 'list commands',
@@ -514,6 +527,27 @@ const COMMANDS = {
     },
   },
   sudo: { run: (a) => ((a && /hire/.test(a)) ? COMMANDS.hire.run() : print('<span class="dim">[sudo] password for guest: ******** — </span>nice try. jad is already root.')) },
+  songs: {
+    desc: 'the playlist (play <n> to pick one)',
+    run: () => songs.length
+      ? typeOut(['<span class="acc">// now spinning</span>', ...songs.map((s, i) => `  <button class="link" data-cmd="play ${i + 1}">${pad2(i + 1)}</button>  ${esc(s.title.padEnd(26))}<span class="dim">${esc(s.artist)}</span>`)], 12)
+      : print('<span class="dim">no songs loaded.</span>'),
+  },
+  play: {
+    desc: 'play music: play · play 3 · play erra',
+    run: async (a) => {
+      if (!songs.length) return print('<span class="dim">no songs loaded.</span>');
+      const i = a ? findSong(a) : PLAYER.index;
+      if (i < 0) return print(`<span class="err">play: no song matching "${esc(a)}"</span> <span class="dim">· try</span> songs`);
+      await PLAYER.play(i);
+      print(PLAYER.playing ? nowPlaying() : '<span class="dim">hit ▶ in the corner to start (your browser wants a click)</span>');
+    },
+  },
+  pause: { run: () => { PLAYER.pause(); print('<span class="dim">paused.</span>'); } },
+  stop: { run: () => { PLAYER.pause(); print('<span class="dim">paused.</span>'); } },
+  next: { run: async () => { await PLAYER.next(); print(nowPlaying()); } },
+  skip: { run: async () => { await PLAYER.next(); print(nowPlaying()); } },
+  prev: { run: async () => { await PLAYER.prev(); print(nowPlaying()); } },
   music: { desc: 'favorite albums + the music vault', run: () => typeOut(['<span class="acc">// favorite albums</span>', ...ALBUMS.map((a) => `  ${esc(a.title.padEnd(32))}<span class="dim">${esc(a.artist)}</span>`), '<button class="link" data-vault>→ open the music vault</button>']) },
   jet: { desc: 'step outside and look at the jet', run: () => { print('<span class="dim">screens off · camera going outside</span>'); setExt(true); } },
   hire: {
@@ -563,6 +597,8 @@ input.addEventListener('keydown', async (e) => {
 $('.term').addEventListener('click', (e) => {
   const t = e.target.closest('[data-open]');
   if (t) return openDossier(+t.dataset.open);
+  const c = e.target.closest('#out [data-cmd]'); // clickable commands printed in the output (e.g. songs list)
+  if (c) return exec(c.dataset.cmd);
   if (!e.target.closest('a, button') && !getSelection().toString()) input.focus({ preventScroll: true });
 });
 const CHIPS = (home.quickCommands || []).filter((c) => COMMANDS[c.split(' ')[0]]);

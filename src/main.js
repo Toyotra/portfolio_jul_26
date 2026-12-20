@@ -238,7 +238,7 @@ $('#ext-prev').addEventListener('click', () => extView(-1));
 $('#ext-next').addEventListener('click', () => extView(1));
 // the 3D scene holds still behind a popup, which frees the whole machine for it
 new MutationObserver(() => { scene.pause(modalOpen()); document.documentElement.classList.toggle('popup', modalOpen()); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
-const modalOpen = () => ['#dossier', '#vault', '#resume-modal', '#map', '#pause', '#find', '#fly-wip'].some((s) => $(s) && !$(s).hidden);
+const modalOpen = () => ['#dossier', '#vault', '#resume-modal', '#map', '#pause', '#find', '#fly-wip', '#reward'].some((s) => $(s) && !$(s).hidden);
 const atEdge = (sc, dir) => !sc || (dir > 0 ? sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4 : sc.scrollTop <= 4);
 function flow(dir) {
   const n = cur + dir;
@@ -613,10 +613,10 @@ $('#chips').addEventListener('click', async (e) => {
 });
 
 /* ------------------------------------------------------------------ modals */
-function modal(el, closeBtn) {
+function modal(el, closeBtn, onClose) {
   let back = null;
   const open = () => { back = document.activeElement; el.hidden = false; closeBtn.focus({ preventScroll: true }); };
-  const close = () => { el.hidden = true; back?.focus?.({ preventScroll: true }); };
+  const close = () => { el.hidden = true; back?.focus?.({ preventScroll: true }); onClose?.(); };
   closeBtn.addEventListener('click', close);
   el.addEventListener('click', (e) => { if (e.target === el) close(); });
   addEventListener('keydown', (e) => { if (!el.hidden && e.key === 'Escape') { close(); e.preventDefault(); } }); // (prevented = handled: the game's own Escape leaves it alone)
@@ -628,6 +628,16 @@ const WIP = modal($('#fly-wip'), $('#fw-close'));
 $('#r-email').href = 'mailto:' + CONTACT.email;
 $('#r-email').textContent = CONTACT.email;
 document.addEventListener('click', (e) => { if (e.target.closest('[data-resume]')) { e.preventDefault(); openResume(); } });
+
+// the prize for opening every capsule. Closing it removes the player, which also stops the music
+const SOLO = 'G5nmCXJ8XYc'; // YouTube video id
+const REWARD = modal($('#reward'), $('#rw-close'), () => $('#rw-video').replaceChildren());
+$('#rw-email').href = 'mailto:' + CONTACT.email;
+$('#rw-email').textContent = CONTACT.email;
+function openReward() {
+  $('#rw-video').innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${SOLO}?rel=0" title="Untitled guitar solo by Jad Menkara" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+  REWARD.open();
+}
 
 $('#vault-grid').innerHTML = ALBUMS.map((a, i) => `
   <figure class="album" data-i="${i}">
@@ -705,7 +715,7 @@ addEventListener('keydown', (e) => {
 // a section link (#builds …) opens that screen; otherwise the site opens on the jet view
 const game = createGame({
   stage: scene.stage, projects, experiences, modal, blocked: modalOpen, fly, exitTo: (id) => go(id || ORDER[cur]),
-  canStart: () => extOn,
+  canStart: () => extOn, onComplete: openReward,
   motion: {
     get calm() { return reduceMotion; },
     set(v) { reduceMotion = v; scene.setReduced(v); try { localStorage.setItem('perihelion.calm', v ? '1' : '0'); } catch { /* not remembered */ } },

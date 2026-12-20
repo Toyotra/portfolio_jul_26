@@ -16,7 +16,7 @@ import { createHud, COLORS } from './hud.js';
 import { createMap } from './map.js';
 import { createReveal } from './reveal.js';
 
-export function createGame({ stage, projects, experiences, modal, blocked, canStart, fly, exitTo, motion }) {
+export function createGame({ stage, projects, experiences, modal, blocked, canStart, fly, exitTo, motion, onComplete }) {
   const touch = matchMedia('(pointer: coarse)').matches;
   const registry = createRegistry({ projects, experiences }), sound = createSound();
   const ship = createShip(stage.att), chase = createChase(ship, () => stage.camera.aspect);
@@ -43,7 +43,11 @@ export function createGame({ stage, projects, experiences, modal, blocked, canSt
   }
 
   /* ---- interface */
-  const reveal = createReveal({ modal, registry });
+  // opened every capsule: the reward comes up once the last one is closed (a moment later, so the Escape that closed
+  // it doesn't close the reward too). The engine goes quiet for the music. After that it's in the flight menu
+  let won = false;
+  const celebrate = () => { input.clear(); sound.engine(0); onComplete(); };
+  const reveal = createReveal({ modal, registry, onClose() { if (!won && registry.found === registry.entries.length) { won = true; setTimeout(celebrate); } } });
   const map = createMap({ registry, ship, rocks: rocks.rocks, modal, onOpen: (e) => open(e) });
   const menu = document.createElement('div');
   menu.className = 'modal'; menu.id = 'pause'; menu.hidden = true;
@@ -51,10 +55,10 @@ export function createGame({ stage, projects, experiences, modal, blocked, canSt
     <dl>${(touch ? [['stick', 'steer (it flies by itself)'], ['fire', 'shoot (aims for you)'], ['boost / brake', 'hold'], ['map', 'everything out there']]
     : [['W / S', 'forward / reverse'], ['mouse, A / D', 'steer + aim'], ['click', 'fire lasers'], ['shift', 'boost'], ['space', 'brake'], ['E', 'open a capsule'], ['M', 'map']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
     <div class="gp-btns"><button type="button" class="go" data-p="resume">resume</button><button type="button" data-p="map">map</button><button type="button" data-p="leave">portfolio view</button>
-    <button type="button" data-p="sound"></button><button type="button" data-p="motion"></button><button type="button" data-p="reset">reset discoveries</button></div></div>`;
+    <button type="button" data-p="sound"></button><button type="button" data-p="motion"></button><button type="button" data-p="reset">reset discoveries</button><button type="button" data-p="reward">reward</button></div></div>`;
   document.body.append(menu);
   const P = modal(menu, menu.querySelector('.close'));
-  const labels = () => { hud.sound = sound.on; menu.querySelector('[data-p="sound"]').textContent = `sound: ${sound.on ? 'on' : 'off'}`; menu.querySelector('[data-p="motion"]').textContent = `motion: ${motion.calm ? 'reduced' : 'full'}`; };
+  const labels = () => { menu.querySelector('[data-p="reward"]').hidden = !won; hud.sound = sound.on; menu.querySelector('[data-p="sound"]').textContent = `sound: ${sound.on ? 'on' : 'off'}`; menu.querySelector('[data-p="motion"]').textContent = `motion: ${motion.calm ? 'reduced' : 'full'}`; };
   const toggleSound = () => { sound.set(!sound.on); labels(); };
   const openMap = () => { input.clear(); map.show(); tips.map = true; };
   const openMenu = () => { input.clear(); labels(); P.open(); };
@@ -62,8 +66,8 @@ export function createGame({ stage, projects, experiences, modal, blocked, canSt
     const a = e.target.closest('[data-p]')?.dataset.p; if (!a) return;
     if (a === 'sound') return toggleSound();
     if (a === 'motion') { motion.set(!motion.calm); return labels(); }
-    if (a === 'reset') { registry.reset(); rocks.restore(); return P.close(); }
-    P.close(); if (a === 'map') openMap(); if (a === 'leave') exitTo('builds');
+    if (a === 'reset') { won = false; registry.reset(); rocks.restore(); return P.close(); }
+    P.close(); if (a === 'map') openMap(); if (a === 'reward') celebrate(); if (a === 'leave') exitTo('builds');
   });
 
   // (created after the popups, so a popup's own Escape is dealt with before these see the key)

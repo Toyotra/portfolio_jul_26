@@ -3,12 +3,12 @@
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const GROUP = { work: 'industry + research', volunteer: 'community', fellowships: 'fellowship' };
 
-export function createReveal({ modal, registry }) {
+export function createReveal({ modal, registry, onClose }) {
   const el = document.createElement('div');
   el.className = 'modal greveal'; el.id = 'find'; el.hidden = true;
   el.innerHTML = '<div class="gr-card" role="dialog" aria-modal="true" aria-labelledby="gr-t"><button class="close" aria-label="Close">esc ✕</button><div class="gr-body"></div></div>';
   document.body.append(el);
-  const card = el.querySelector('.gr-card'), body = el.querySelector('.gr-body'), M = modal(el, el.querySelector('.close'));
+  const card = el.querySelector('.gr-card'), body = el.querySelector('.gr-body'), M = modal(el, el.querySelector('.close'), onClose);
   let pics = [], at = 0;
 
   function show(i) {

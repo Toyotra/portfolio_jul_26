@@ -1,6 +1,6 @@
 // Full-screen chart. Drawn straight from the registry and the live ship, so a marker is always where the
 // thing really is. The list beside it does everything the chart does, for keyboards and screen readers.
-import { css, km } from './hud.js';
+import { css, metres } from './hud.js';
 import { STATUS } from './data.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -61,16 +61,16 @@ export function createMap({ registry, ship, rocks, modal, onOpen }) {
     g.save(); g.translate(sx, sy); g.rotate(-ship.att.yaw); g.fillStyle = '#fff'; g.shadowColor = '#5ef0ff'; g.shadowBlur = 12;
     g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.fill(); g.restore();
     // scale bar
-    g.fillStyle = 'rgba(230,246,255,.7)'; g.fillRect(16, H - 18, step * zoom, 2); g.fillText(km(step), 16, H - 29);
+    g.fillStyle = 'rgba(230,246,255,.7)'; g.fillRect(16, H - 18, step * zoom, 2); g.fillText(metres(step), 16, H - 29);
   }
   function info() {
     const e = sel;
-    $('.gmap-info').innerHTML = e ? `<p class="d-tag" style="color:${css(e.kind)}">${e.kind} · ${STATUS[e.status]}</p><h4>${esc(e.name)}</h4><p>${esc(e.sub)}<br>${esc(e.date)} · ${km(dist(e))} away</p><p>${esc(e.text)}</p>
+    $('.gmap-info').innerHTML = e ? `<p class="d-tag" style="color:${css(e.kind)}">${e.kind} · ${STATUS[e.status]}</p><h4>${esc(e.name)}</h4><p>${esc(e.sub)}<br>${esc(e.date)} · ${metres(dist(e))} away</p><p>${esc(e.text)}</p>
       <div><button type="button" class="go" data-do="open">open it now</button></div>`
       : '<p>Pick a marker to see what it is and how far. The white arrow is you, pointing the way you’re facing.</p>';
   }
   function rows() {
-    $('.gmap-list').innerHTML = registry.entries.filter(seen).map((e) => `<li><button type="button" data-id="${registry.entries.indexOf(e)}" class="${e === sel ? 'on' : ''}" style="--k:${css(e.kind)}"><i class="${e.kind === 'project' ? 'pj' : 'xp'} ${e.status}"></i><span>${esc(e.name)}<small>${esc(e.sub)}</small></span><em>${km(dist(e))}</em></button></li>`).join('') || '<li class="none">nothing matches those filters</li>';
+    $('.gmap-list').innerHTML = registry.entries.filter(seen).map((e) => `<li><button type="button" data-id="${registry.entries.indexOf(e)}" class="${e === sel ? 'on' : ''}" style="--k:${css(e.kind)}"><i class="${e.kind === 'project' ? 'pj' : 'xp'} ${e.status}"></i><span>${esc(e.name)}<small>${esc(e.sub)}</small></span><em>${metres(dist(e))}</em></button></li>`).join('') || '<li class="none">nothing matches those filters</li>';
   }
   const refresh = () => { draw(); info(); rows(); };
   function pick(e, center) { sel = e; if (center) { cx = e.pos.x; cz = e.pos.z; } refresh(); }
@@ -89,7 +89,7 @@ export function createMap({ registry, ship, rocks, modal, onOpen }) {
     }
     const s = near(e); if ((s?.e || null) !== hover) { hover = s?.e || null; draw(); }
     canvas.style.setProperty('--grab', hover ? 'pointer' : 'grab'); tip.classList.toggle('on', !!hover);
-    if (hover) { tip.innerHTML = `<b>${esc(hover.name)}</b>${hover.kind} · ${STATUS[hover.status]} · ${km(dist(hover))}`; tip.style.transform = `translate(${Math.min(s.x + 14, W - 250)}px, ${Math.min(s.y + 18, H - 60)}px)`; }
+    if (hover) { tip.innerHTML = `<b>${esc(hover.name)}</b>${hover.kind} · ${STATUS[hover.status]} · ${metres(dist(hover))}`; tip.style.transform = `translate(${Math.min(s.x + 14, W - 250)}px, ${Math.min(s.y + 18, H - 60)}px)`; }
   });
   const up = (e) => { if (!touches.delete(e.pointerId)) return; pinch = 0; if (moved <= 5 && e.type === 'pointerup') { const s = near(e); if (s) pick(s.e); } };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);

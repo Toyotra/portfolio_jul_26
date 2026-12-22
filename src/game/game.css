@@ -10,7 +10,13 @@
 .gh-top { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); display: flex; gap: 16px; }
 .gh-top .ghud-panel { position: static; display: flex; align-items: center; gap: 10px; padding: 7px 14px; white-space: nowrap; }
 .gh-count b { font-size: 15px; color: var(--acc); margin-right: -8px; } .gh-count span { margin-left: -8px; }
-.gh-hint { bottom: 30px; left: 50%; transform: translate(-50%, -8px); padding: 10px 16px; display: flex; gap: 14px; align-items: center; opacity: 0; visibility: hidden; transition: opacity .35s, transform .35s; width: max-content; max-width: min(560px, calc(100vw - 540px)); font-size: 12px; line-height: 1.6; letter-spacing: .02em; text-transform: none; }
+/* which way to the next one */
+.gh-nav { display: none; align-items: center; gap: 10px; margin-left: 4px; padding-left: 14px; border-left: 1px solid var(--line); } .gh-nav.on { display: flex; }
+.gh-nav svg { width: 24px; height: 24px; flex: none; fill: var(--k); } .gh-count .gh-nav b { display: block; margin: 0; color: var(--ink); font: 800 14px/1.1 var(--sans); font-stretch: 112%; letter-spacing: .02em; } .gh-nav small { display: block; margin-top: 2px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; color: var(--k); font-size: 9.5px; }
+.gh-count .gh-nav.ahead b { color: #aaff5a; } .gh-nav.ahead svg { fill: #aaff5a; }
+.ghud.touch .gh-nav { display: none; }
+.gp-egg { margin: 0 0 18px; font-size: 12px; color: #ffe14d; }
+.gh-hint { bottom: 30px; left: 50%; transform: translate(-50%, -8px); padding: 10px 16px; display: flex; gap: 14px; align-items: center; opacity: 0; visibility: hidden; transition: opacity .35s, transform .35s; width: max-content; max-width: min(560px, calc(100vw - 600px)); font-size: 12px; line-height: 1.6; letter-spacing: .02em; text-transform: none; }
 .gh-hint.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); } .gh-hint button { color: var(--dim); padding: 4px; } .gh-hint button:hover { color: var(--ink); }
 .gh-radar { left: 32px; bottom: 26px; width: 168px; height: 168px; border-radius: 50%; corner-shape: round; } .gh-radar canvas { width: 100%; height: 100%; display: block; }
 .gh-drive { right: 32px; bottom: 26px; padding: 12px 16px; width: 252px; display: grid; gap: 9px; }
@@ -29,9 +35,16 @@
 .gh-return { all: unset; box-sizing: border-box; position: fixed; right: 32px; bottom: 26px; z-index: 12; cursor: pointer; display: none; padding: 11px 16px; font: 700 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; background: var(--orange); color: #1a0a00; box-shadow: 0 0 0 2px #03030c, 0 0 0 3.5px #ffe0c4, 0 2.5px 0 3.5px #7a4cf0; } .gh-return.on { display: block; } .gh-return:hover, .gh-return:focus-visible { background: #ffc08f; } .exploring .gh-return, .ext-on .gh-return, .touch-fly .gh-return { display: none; } /* (phones have ▶ in the bar; this would sit on the screen's own buttons) */
 .exploring .cue { visibility: hidden; } .exploring:not(.popup) :is(.cur-dot, .cur-ring) { display: none; } .exploring .css3d { cursor: none; }
 .sections .sec-fly, .sections .sec-fly i { color: var(--acc); } .sections .sec-fly.on, .sections .sec-fly.on i { color: var(--space); }
-.ext-ctl .ext-fly { padding: 9px 16px; background: var(--orange); color: #1a0a00; font-weight: 700; box-shadow: 0 0 0 2px #03030c, 0 0 0 3.5px #ffe0c4, 0 2.5px 0 3.5px var(--rim-lo); } .ext-ctl .ext-fly:hover, .ext-ctl .ext-fly:focus-visible { background: #ffc08f; }
+.sections .play, .sections .play:hover, .sections .play:focus-visible { margin-bottom: 12px; padding: 11px 18px 11px 16px; background: var(--orange); color: #1a0a00; font-weight: 700; text-shadow: none; box-shadow: 0 0 0 2px #03030c, 0 0 0 3.5px #ffe0c4, 0 2.5px 0 3.5px var(--rim-lo); animation: play-glow 2.4s ease-in-out infinite; } .sections .play i { color: inherit; }
+.sections .play:hover, .sections .play:focus-visible { background: #ffc08f; } .sections .play.on { background: var(--acc); color: var(--space); animation: none; }
+/* one loud button at a time: next to the big one on the jet view, or once you're flying, the menu's is a plain entry; and the menu steps back while you fly */
+:is(.ext-on, .exploring) .sections .play { margin-bottom: 0; padding: 8px 14px 8px 16px; background: none; color: var(--acc); box-shadow: none; animation: none; }
+.exploring .sections { opacity: .35; transition: opacity .25s; } .exploring .sections:is(:hover, :focus-within) { opacity: 1; }
+@keyframes play-glow { 50% { filter: drop-shadow(0 0 12px var(--orange)) brightness(1.15); } }
+.ext-egg { margin: 0; font-size: 12px; color: #ffe14d; text-shadow: 0 0 4px var(--space), 0 0 10px var(--space); } .ext-egg[hidden] { display: none; }
+.ext-ctl .ext-fly { font-size: 15px; animation: play-glow 2.4s ease-in-out infinite; padding: 13px 24px; background: var(--orange); color: #1a0a00; font-weight: 700; box-shadow: 0 0 0 2px #03030c, 0 0 0 3.5px #ffe0c4, 0 2.5px 0 3.5px var(--rim-lo); } .ext-ctl .ext-fly:hover, .ext-ctl .ext-fly:focus-visible { background: #ffc08f; }
 /* phones and tablets: one slim strip on top, a thumb on each side, nothing else */
-.gh-touch, .gh-exit { display: none; }
+.gh-touch, .ghud .gh-exit { display: none; }
 .ghud.touch { --pad: calc(18px + env(safe-area-inset-bottom, 0px)); --l: calc(16px + env(safe-area-inset-left, 0px)); --r: calc(16px + env(safe-area-inset-right, 0px)); -webkit-touch-callout: none; touch-action: none; }
 .touch-fly.exploring :is(.sections, .links, .mark span) { display: none; } .touch-fly.exploring .hud::after { display: none; } .touch-fly.exploring .mark b { font-size: clamp(12px, 3.9vmin, 17px); }
 .ghud.touch :is(.gh-radar, [data-act="sound"], .gh-btns kbd, .gh-prompt kbd, .gh-speed small, .gh-boost small) { display: none; }
@@ -57,7 +70,8 @@
 .gmap-info { margin: 14px 0; padding: 12px; min-height: 60px; background: rgba(3, 4, 14, .55); font-size: 11.5px; } .gmap-info p { margin: 0 0 8px; } .gmap-info h4 { margin: 4px 0 6px; font: 800 17px/1.1 var(--sans); font-stretch: 112%; } .gmap-info div { display: flex; gap: 8px; flex-wrap: wrap; }
 .gmap-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; flex: 1; scrollbar-width: thin; scrollbar-color: var(--acc) transparent; } .gmap .gmap-list button { width: 100%; display: flex; align-items: center; gap: 4px; border-width: 0 0 1px; background: none; padding: 8px 6px; } .gmap .gmap-list button.on { background: rgba(255, 255, 255, .12); box-shadow: inset 3px 0 var(--k); } .gmap-list span { flex: 1; min-width: 0; } .gmap-list small { display: block; color: var(--dim); } .gmap-list button:hover small, .gmap-list button:focus-visible small { color: inherit; } .gmap-list em { font-style: normal; font-size: 10px; white-space: nowrap; } .gmap-list .none { padding: 12px 6px; color: var(--dim); }
 .gpause dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; margin: 0 0 20px; font-size: 12px; } .gpause dt { justify-self: start; } .gpause dd { margin: 0; } .gp-btns { display: flex; flex-wrap: wrap; gap: 9px; } .gpause .gp-btns button[hidden] { display: none; }
-@media (max-width: 1080px) { .gh-top { top: 78px; } }
+@media (max-width: 1240px) { .gh-top { top: 78px; } }
+@media (max-width: 860px) { .sections .play, .sections .play:hover, .sections .play:focus-visible { margin: 0; padding: 9px 0; box-shadow: none; } }
 @media (max-width: 860px) {
   .gh-return { right: 14px; bottom: calc(66px + env(safe-area-inset-bottom, 0px)); padding: 8px 11px; font-size: 10px; }
   .gmap { padding: 0; } .gmap-inner { grid-template-columns: 1fr; grid-template-rows: 46% minmax(0, 1fr); } .gmap-side { border-left: 0; border-top: 1px solid var(--line); padding: 12px 14px; } .gmap-side .d-tag, .gmap-side h3 { display: none; } .gmap-info { margin: 10px 0; max-height: 45%; overflow-y: auto; flex: none; }

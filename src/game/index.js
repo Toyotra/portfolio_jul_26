@@ -53,7 +53,8 @@ export function createGame({ stage, projects, experiences, modal, blocked, canSt
   menu.className = 'modal'; menu.id = 'pause'; menu.hidden = true;
   menu.innerHTML = `<div class="resume-inner gpause" role="dialog" aria-modal="true" aria-labelledby="gp-t"><button class="close" aria-label="Close">esc ✕</button><p class="d-tag">paused</p><h3 id="gp-t">Flight menu</h3>
     <dl>${(touch ? [['stick', 'steer (it flies by itself)'], ['fire', 'shoot (aims for you)'], ['boost / brake', 'hold'], ['map', 'everything out there']]
-    : [['W / S', 'forward / reverse'], ['mouse, A / D', 'steer + aim'], ['click', 'fire lasers'], ['shift', 'boost'], ['space', 'brake'], ['E', 'open a capsule'], ['M', 'map']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
+    : [['W / S', 'forward / reverse'], ['mouse, A / D', 'steer + aim'], ['click', 'fire lasers'], ['shift', 'boost'], ['space', 'brake'], ['E', 'open a capsule'], ['M', 'map'], ['▲ ▼ radar', 'it’s above / below you']]).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
+    <p class="gp-egg">btw there’s an easter egg if you collect all the highlighted asteroids</p>
     <div class="gp-btns"><button type="button" class="go" data-p="resume">resume</button><button type="button" data-p="map">map</button><button type="button" data-p="leave">portfolio view</button>
     <button type="button" data-p="sound"></button><button type="button" data-p="motion"></button><button type="button" data-p="reset">reset discoveries</button><button type="button" data-p="reward">reward</button></div></div>`;
   document.body.append(menu);
@@ -111,7 +112,7 @@ export function createGame({ stage, projects, experiences, modal, blocked, canSt
       if (registry.entries.some((x) => x.status === 'revealed')) return touch ? 'Now fly up to the capsule.' : 'There’s a capsule inside. Fly up to it.';
       return touch ? 'Pick a glowing asteroid and hold fire.' : 'Every glowing asteroid holds a project or a job. Pick one by its name and click to fire.';
     }
-    return tips.map ? '' : touch ? 'Pick another. The map shows them all.' : `Now pick any other one. ${K('M')} shows where they all are.`;
+    return tips.map ? '' : touch ? 'Pick another. The map shows them all.' : `Follow the arrow up top to the next one, or press ${K('M')} to see them all. Btw there’s an easter egg if you collect all the highlighted asteroids.`;
   }
 
   const to = new THREE.Vector3(), ahead = () => rocks.specials.some((s) => s.alive && to.copy(s.pos).sub(ship.pos).length() < 115000 && to.angleTo(ship.fwd) < 0.55);

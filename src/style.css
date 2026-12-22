@@ -141,7 +141,6 @@ em { font-style: normal; }
   border-radius: 8px 0; corner-shape: bevel; transition: background .15s, color .15s;
 }
 .ext-ctl .ext-back:hover, .ext-ctl .ext-back:focus-visible { background: var(--acc); color: var(--space); }
-.ext-hint { color: var(--dim); font-size: 9.5px; }
 .ext-on .cue { visibility: hidden; }
 
 /* -------------------------------------------------------------- screens */
@@ -486,7 +485,6 @@ em { font-style: normal; }
   .sections button.on i { color: var(--space); }
   .hud-bot { bottom: 62px; }
   .ext-card { bottom: 66px; gap: 8px; }
-  .ext-hint { display: none; }
   .sections .sec-ext { margin-bottom: 0; }
   .sections .sec-ext::after { display: none; }
   .sections .sec-ext.on, .sections .sec-ext:hover { background: var(--acc2); }

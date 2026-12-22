@@ -4,9 +4,16 @@ import * as THREE from 'three';
 
 export const COLORS = { project: 0xff6ebe, experience: 0xff9a3d };
 export const css = (kind) => '#' + COLORS[kind].toString(16).padStart(6, '0');
-export const km = (u) => (u / 1000 < 10 ? (u / 1000).toFixed(1) : Math.round(u / 1000).toLocaleString('en')) + ' km';
+// the jet is 19 000 units long, a real one about 19 m: so 1000 units is a metre
+export const metres = (u) => Math.round(u / 1000).toLocaleString('en') + ' m';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const RANGE = 330000;
+// how far to turn to face something: up is positive, right is positive (radians)
+const bearing = (ship, p) => {
+  const dx = p.x - ship.pos.x, dy = p.y - ship.pos.y, dz = p.z - ship.pos.z, yaw = Math.atan2(-dx, -dz) - ship.att.yaw;
+  return { up: Math.atan2(dy, Math.hypot(dx, dz)) - ship.att.pitch, right: -Math.atan2(Math.sin(yaw), Math.cos(yaw)) };
+};
+const LEVEL = 0.1; // closer than this counts as lined up
 
 export function createHud({ input, touch, entries, on }) {
   const el = document.createElement('div');
@@ -16,13 +23,13 @@ export function createHud({ input, touch, entries, on }) {
     <div class="gh-tags">${entries.map((e) => `<div class="gh-tag ${e.kind}" style="--k:${css(e.kind)}"><b>${esc(e.name)}</b><small><em></em> · ${esc(e.kind === 'project' ? 'project' : e.sub)}</small><i></i></div>`).join('')}</div>
     <div class="gh-aim"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20" /><path d="M32 4v12M32 48v12M4 32h12M48 32h12" /></svg><i></i></div>
     <div class="gh-top">
-      <div class="ghud-panel gh-count"><small>found</small><b>0</b>/<span>${entries.length}</span></div>
+      <div class="ghud-panel gh-count"><small>found</small><b>0</b>/<span>${entries.length}</span><div class="gh-nav"><svg viewBox="0 0 24 24"><path d="M12 2l9 11h-5.5v9h-7v-9H3z" /></svg><div><b></b><small></small></div></div></div>
     </div>
     <div class="ghud-panel gh-hint" role="status"><span></span><button type="button" data-act="hint" aria-label="Hide tips">✕</button></div>
     <div class="gh-prompt"><kbd>E</kbd><span></span></div>
     <div class="ghud-panel gh-radar"><canvas width="336" height="336"></canvas></div>
     <div class="ghud-panel gh-drive">
-      <div class="gh-speed"><b>0</b><small>km/s</small></div>
+      <div class="gh-speed"><b>0</b><small>m/s</small></div>
       <div class="gh-boost"><small>boost</small><span><i></i></span></div>
       <div class="gh-btns"><button type="button" data-act="map">map <kbd>M</kbd></button><button type="button" data-act="sound"></button><button type="button" data-act="pause">menu <kbd>esc</kbd></button></div>
     </div>
@@ -40,10 +47,24 @@ export function createHud({ input, touch, entries, on }) {
 
   const g = $('.gh-radar canvas').getContext('2d'), aim = $('.gh-aim'), v = new THREE.Vector3();
   const text = (node, s) => { if (node.textContent !== s) node.textContent = s; };
-  const parts = { speed: $('.gh-speed b'), boost: $('.gh-boost i'), boostBox: $('.gh-boost'), found: $('.gh-count b'), hint: $('.gh-hint'), hintText: $('.gh-hint span'), prompt: $('.gh-prompt span'), sound: $('[data-act="sound"]') };
+  const parts = { speed: $('.gh-speed b'), boost: $('.gh-boost i'), boostBox: $('.gh-boost'), found: $('.gh-count b'), nav: $('.gh-nav'), navArrow: $('.gh-nav svg'), navWay: $('.gh-nav b'), navName: $('.gh-nav small'), hint: $('.gh-hint'), hintText: $('.gh-hint span'), prompt: $('.gh-prompt span'), sound: $('[data-act="sound"]') };
   const tags = [...el.querySelectorAll('.gh-tag')].map((node, i) => ({ node, e: entries[i], dist: node.querySelector('em'), w: 0, h: 0, d: 0 })), order = [...tags];
   let panels = [], top = 80; // where the interface is, so names keep out from under it
-  let n = 0;
+  let n = 0, next = null;
+
+  // which way to the nearest one still to open, in the words you'd steer by
+  function guide(ship) {
+    const far = (e) => v.set(e.pos.x, e.pos.y, e.pos.z).distanceTo(ship.pos);
+    if (next?.status === 'discovered') next = null;
+    for (const e of entries) if (e.status !== 'discovered' && (!next || far(e) < far(next) * 0.75)) next = e; // clearly nearer, so it doesn't flicker between two
+    parts.nav.classList.toggle('on', !!next); if (!next) return;
+    const { up, right } = bearing(ship, next.pos), vert = up > LEVEL ? 'up' : up < -LEVEL ? 'down' : '', side = right > LEVEL ? 'right' : right < -LEVEL ? 'left' : '';
+    const way = [vert, side].filter(Boolean).join(' + ');
+    text(parts.navWay, !way ? 'straight ahead' : Math.abs(right) > 1.9 ? `behind you: ${way}` : `go ${way}`);
+    text(parts.navName, `${metres(far(next))} · ${next.name}`);
+    parts.navArrow.style.transform = `rotate(${way ? Math.atan2(side ? right : 0, vert ? up : 0).toFixed(2) : 0}rad)`;
+    parts.nav.style.setProperty('--k', css(next.kind)); parts.nav.classList.toggle('ahead', !way);
+  }
 
   function radar(ship, rocks, specials) {
     const S = 336, R = S / 2, sin = Math.sin(ship.att.yaw), cos = Math.cos(ship.att.yaw);
@@ -56,10 +77,14 @@ export function createHud({ input, touch, entries, on }) {
     g.fillStyle = 'rgba(180,197,226,.5)';
     for (const k of rocks) if (k.alive && k.size > 0.2) { const [x, y] = at(k.pos); if (x * x + y * y < R * R) { const s = k.radius > 9000 ? 5 : 3; g.fillRect(R + x - s / 2, R + y - s / 2, s, s); } }
     for (const k of specials) {
-      let [x, y] = at(k.pos); const d = Math.hypot(x, y), edge = R - 14; const far = d > edge; if (far) { x *= edge / d; y *= edge / d; } // further than the radar reaches: its direction, on the rim
+      let [x, y] = at(k.pos); const d = Math.hypot(x, y), edge = R - 28; const far = d > edge; if (far) { x *= edge / d; y *= edge / d; } // further than the radar reaches: its direction, on the rim
       const s = far ? 4 : 7.5; g.fillStyle = g.strokeStyle = css(k.entry.kind); g.lineWidth = 3;
       g.beginPath(); if (k.entry.kind === 'project') { g.moveTo(R + x, R + y - s * 1.3); g.lineTo(R + x + s * 1.3, R + y); g.lineTo(R + x, R + y + s * 1.3); g.lineTo(R + x - s * 1.3, R + y); g.closePath(); } else g.rect(R + x - s, R + y - s, s * 2, s * 2);
       k.entry.status === 'hidden' ? g.stroke() : g.fill();
+      if (k.entry === next) { g.strokeStyle = '#fff'; g.beginPath(); g.arc(R + x, R + y, s * 1.3 + 6, 0, 7); g.stroke(); }
+      // ▲ it's above where you're heading, ▼ it's below
+      const { up } = bearing(ship, k.pos);
+      if (k.entry.status !== 'discovered' && Math.abs(up) > LEVEL) { const u = up > 0 ? -1 : 1, b = R + y + u * (s * 1.3 + 9); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(R + x, b + u * 9); g.lineTo(R + x - 7, b); g.lineTo(R + x + 7, b); g.fill(); }
     }
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(R, R - 13); g.lineTo(R + 9, R + 10); g.lineTo(R, R + 5); g.lineTo(R - 9, R + 10); g.fill();
     g.restore();
@@ -89,7 +114,7 @@ export function createHud({ input, touch, entries, on }) {
       if (!clash) taken.push(r);
       t.node.classList.toggle('dot', clash); t.node.classList.toggle('aimed', aimed); t.node.classList.toggle('done', t.e.status === 'discovered');
       t.node.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`; t.node.style.opacity = aimed ? 1 : Math.max(0.5, 1 - t.d / 1500000).toFixed(2);
-      if (n % 10 === 0) text(t.dist, km(t.d));
+      if (n % 10 === 0) text(t.dist, metres(t.d));
     }
   }
   return {
@@ -108,6 +133,7 @@ export function createHud({ input, touch, entries, on }) {
       if (!touch) aim.style.transform = `translate(${input.px}px, ${input.py}px)`;
       aim.classList.toggle('hot', !!target); prompt.classList.toggle('on', !!capsule);
       if (capsule) text(parts.prompt, `${touch ? 'tap to open' : 'open'} ${capsule.entry.name}`);
+      if (n % 5 === 0) guide(ship);
       if (n++ % 2 === 0 && !touch) radar(ship, rocks, specials);
       if (n % 5) return;
       text(parts.speed, String(Math.round(Math.abs(ship.speed) / 1000)));

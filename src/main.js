@@ -38,6 +38,10 @@ const FACE_EL = Object.fromEntries(ORDER.map((id) => [id, $(`.face[data-face="${
 const scrollerOf = (i) => $('.fb', FACE_EL[ORDER[i]]);
 
 const url = (v) => (/^(https?:|mailto:|\/)/.test(v) ? v : 'https://' + v);
+// the resume: a link in Supabase's contact.resume wins, any other text there (e.g. "on-request") means this one, empty hides it
+const RESUME = 'https://drive.google.com/file/d/1wgzz3oqXSzwwx6K8LilQnhLwxvyoaHtr/view?usp=sharing';
+const RESUME_URL = !CONTACT.resume ? '' : /^(https?:\/\/|[\w-]+(\.[\w-]+)+\/)/i.test(CONTACT.resume) ? url(CONTACT.resume) : RESUME;
+const RESUME_ATTRS = `href="${esc(RESUME_URL)}" target="_blank" rel="noopener"`;
 const CONTACT_LINKS = [
   CONTACT.email && ['email', 'mailto:' + CONTACT.email, CONTACT.email],
   ...['linkedin', 'github', 'devpost'].filter((k) => CONTACT[k]).map((k) => [k, url(CONTACT[k]), CONTACT[k].replace(/^https?:\/\/(www\.)?/, '')]),
@@ -120,10 +124,10 @@ $('#stack-list').innerHTML = Object.entries(SKILLS).map(([k, v], i) => `
 /* contact */
 const LINKS = [
   ...CONTACT_LINKS.map(([label, href, text]) => [href, label, label === 'email' ? text : '↗']),
-  CONTACT.resume && ['#resume', 'resume.pdf', '↗'],
+  RESUME_URL && [RESUME_URL, 'resume.pdf', '↗'],
 ].filter(Boolean);
 $('#contact-links').innerHTML = LINKS.map(([href, label, hint], i) =>
-  `<a style="--i:${i}" href="${esc(href)}" ${href === '#resume' ? 'data-resume' : href.startsWith('mailto') ? '' : 'target="_blank" rel="noopener"'}><b>${esc(label)}</b><span>${esc(hint)}</span></a>`).join('');
+  `<a style="--i:${i}" href="${esc(href)}" ${href.startsWith('mailto') ? '' : 'target="_blank" rel="noopener"'}><b>${esc(label)}</b><span>${esc(hint)}</span></a>`).join('');
 
 /* --------------------------------------------------------------------- HUD */
 $('#mark-name').textContent = (home.name || ['JAD', 'MENKARA']).join(' ');
@@ -131,9 +135,9 @@ $('#mark-sub').textContent = home.bio?.subtitle || 'robotics + mechatronics';
 $('#links').innerHTML = [
   ...CONTACT_LINKS.filter(([l]) => l !== 'email').map(([l, href]) => `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(l)}</a>`),
   CONTACT.email && `<a href="mailto:${esc(CONTACT.email)}">email</a>`,
-  CONTACT.resume && '<a href="#resume" data-resume class="primary">résumé</a>',
+  RESUME_URL && `<a ${RESUME_ATTRS} class="primary">résumé</a>`,
 ].filter(Boolean).join('');
-$('#sections').innerHTML = '<button data-fly class="sec-fly"><i>▶</i><span>fly</span></button><button data-ext class="sec-ext"><i>00</i><span>the jet</span></button>' + ORDER.map((id, i) => `<button data-i="${i}"><i>${pad2(i + 1)}</i><span>${esc(LABEL[id])}</span></button>`).join('') + '<b class="sec-ind" aria-hidden="true"></b>';
+$('#sections').innerHTML = (noFly ? '<button data-fly class="sec-fly"><i>▶</i><span>fly</span></button>' : '<button data-fly class="sec-fly play"><i>▶</i><span>steal my jet</span></button>') + '<button data-ext class="sec-ext"><i>00</i><span>the jet</span></button>' + ORDER.map((id, i) => `<button data-i="${i}"><i>${pad2(i + 1)}</i><span>${esc(LABEL[id])}</span></button>`).join('') + '<b class="sec-ind" aria-hidden="true"></b>';
 const secBtns = [...document.querySelectorAll('#sections [data-i]')];
 const extBtn = $('#sections [data-ext]');
 const flyBtn = $('#sections [data-fly]');
@@ -238,7 +242,7 @@ $('#ext-prev').addEventListener('click', () => extView(-1));
 $('#ext-next').addEventListener('click', () => extView(1));
 // the 3D scene holds still behind a popup, which frees the whole machine for it
 new MutationObserver(() => { scene.pause(modalOpen()); document.documentElement.classList.toggle('popup', modalOpen()); }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
-const modalOpen = () => ['#dossier', '#vault', '#resume-modal', '#map', '#pause', '#find', '#fly-wip', '#reward'].some((s) => $(s) && !$(s).hidden);
+const modalOpen = () => ['#dossier', '#vault', '#map', '#pause', '#find', '#fly-wip', '#reward'].some((s) => $(s) && !$(s).hidden);
 const atEdge = (sc, dir) => !sc || (dir > 0 ? sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4 : sc.scrollTop <= 4);
 function flow(dir) {
   const n = cur + dir;
@@ -526,10 +530,13 @@ const COMMANDS = {
     desc: 'reach me',
     run: () => typeOut([
       ...CONTACT_LINKS.map(([label, href, text]) => `  ${label.padEnd(10)}<a href="${esc(href)}" ${href.startsWith('mailto:') ? '' : 'target="_blank" rel="noopener"'}>${esc(text)}</a>`),
-      ...(CONTACT.resume ? ['  resume    <a href="#resume" data-resume>resume.pdf</a>'] : []),
+      ...(RESUME_URL ? [`  resume    <a ${RESUME_ATTRS}>resume.pdf</a>`] : []),
     ]),
   },
-  resume: { desc: 'get my resume', run: () => { print(`<span class="dim">resume available on request —</span> email <a href="mailto:${esc(CONTACT.email)}">${esc(CONTACT.email)}</a>`); openResume(); } },
+  resume: { desc: 'get my resume', run: () => {
+    if (!RESUME_URL) return print('<span class="dim">no resume up right now</span>');
+    print(`<span class="dim">opening</span> <a ${RESUME_ATTRS}>resume.pdf ↗</a>`); window.open(RESUME_URL, '_blank', 'noopener');
+  } },
   spin: {
     desc: 'run the full tour',
     run: async () => {
@@ -622,12 +629,7 @@ function modal(el, closeBtn, onClose) {
   addEventListener('keydown', (e) => { if (!el.hidden && e.key === 'Escape') { close(); e.preventDefault(); } }); // (prevented = handled: the game's own Escape leaves it alone)
   return { open, close };
 }
-const RESUME = modal($('#resume-modal'), $('#r-close'));
-const openResume = RESUME.open;
 const WIP = modal($('#fly-wip'), $('#fw-close'));
-$('#r-email').href = 'mailto:' + CONTACT.email;
-$('#r-email').textContent = CONTACT.email;
-document.addEventListener('click', (e) => { if (e.target.closest('[data-resume]')) { e.preventDefault(); openResume(); } });
 
 // the prize for opening every capsule. Closing it removes the player, which also stops the music
 const SOLO = 'G5nmCXJ8XYc'; // YouTube video id
@@ -723,6 +725,7 @@ const game = createGame({
 });
 scene.setPilot(game);
 $('#ext-fly').addEventListener('click', fly);
+if (noFly) { $('#ext-fly').textContent = '▶ take the controls'; $('#ext-egg').hidden = true; } // (nothing to play there yet)
 const linked = ORDER.includes(location.hash.slice(1)), asked = location.hash;
 const start = linked ? location.hash.slice(1) : 'home';
 cur = -1;
